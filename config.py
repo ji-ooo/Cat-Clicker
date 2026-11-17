@@ -106,16 +106,16 @@ ACHIEVEMENTS = [
     {"id": "gacha_lose5", "category": "가챠", "name": "꽝의 신",
      "desc": "가챠 5연속 실패(0.25배) 달성",
      "stat": "gacha_lose_streak_max", "goal": 5, "reward": ("sticker", "darkcircle")},
-    {"id": "gacha_debt", "category": "가챠", "name": "개미지옥",
+    {"id": "gacha_debt", "category": "가챠", "name": "개미지옥", "secret": True,
      "desc": "가챠로 잃은 츄르 누적 500B",
      "stat": "gacha_total_lost", "goal": 500_000_000_000, "reward": ("neck", "iou")},
-    {"id": "stealth_100", "category": "스텔스", "name": "투명냥",
+    {"id": "stealth_100", "category": "스텔스", "name": "투명냥", "secret": True,
      "desc": "스텔스 모드 100번 발동",
      "stat": "stealth_count", "goal": 100, "reward": ("eyewear", "disguise")},
     {"id": "stealth_1h", "category": "스텔스", "name": "칼퇴닌자",
      "desc": "메모장 위장 화면에 누적 1시간 머무르기",
      "stat": "stealth_seconds", "goal": 3_600, "reward": ("hat", "ninja")},
-    {"id": "tray_8h", "category": "스텔스", "name": "출근은 했습니다",
+    {"id": "tray_8h", "category": "스텔스", "name": "출근은 했습니다", "secret": True,
      "desc": "메모장 위장 화면에 누적 8시간 머무르기",
      "stat": "stealth_seconds", "goal": 8 * 3_600, "reward": ("hat", "nightcap")},
     {"id": "rebirth_1", "category": "환생", "name": "다시 태어난 냥",
@@ -158,16 +158,32 @@ ACHIEVEMENTS = [
     {"id": "gacha_bail_1", "category": "가챠", "name": "전과자의 귀환",
      "desc": "저주 페널티 후 보석금 납부 1회 달성",
      "stat": "bail_paid_count", "goal": 1, "reward": ("stat_bonus", "gacha", 0.10, "가챠 당첨 배당 +10%")},
-    {"id": "gacha_bankrupt_1", "category": "가챠", "name": "밑바닥의 깨달음",
+    {"id": "gacha_bankrupt_1", "category": "가챠", "name": "밑바닥의 깨달음", "secret": True,
      "desc": "가챠 페널티로 전 재산 파산 1회 경험",
      "stat": "bankrupt_count", "goal": 1, "reward": ("stat_bonus", "gacha", 0.15, "가챠 당첨 배당 +15%")},
+    {"id": "gacha_demoted_1", "category": "가챠", "name": "욕심은 금물이다냥", "secret": True,
+     "desc": "저주 상태에서 고액 베팅 페널티로 환생 1단계 영구 강등 경험",
+     "stat": "demoted_count", "goal": 1, "reward": ("stat_bonus", "prod", 0.50, "전체 생산력 +50%")},
 
-    {"id": "cat_renamed", "category": "생활", "name": "개명 신청",
+    {"id": "cat_renamed", "category": "생활", "name": "개명 신청", "secret": True,
      "desc": "고양이 이름을 기본 이름에서 변경하기",
      "stat": "renamed_count", "goal": 1, "reward": ("stat_bonus", "click", 0.05, "클릭 파워 +5%")},
     {"id": "stealth_shop_100", "category": "스텔스", "name": "장바구니 큰손",
      "desc": "스텔스 모드에서 위장 품목 누적 100회 구매",
      "stat": "stealth_buy_count", "goal": 100, "reward": ("stat_bonus", "prod", 0.10, "전체 생산력 +10%")},
+
+    {"id": "attend_3", "category": "출석", "name": "작심삼일 돌파",
+     "desc": "연속 3일 출석 달성 (메인 화면 진입 기준)",
+     "stat": "attendance_streak", "goal": 3, "reward": ("stat_bonus", "prod", 0.05, "전체 생산력 +5%")},
+    {"id": "attend_7", "category": "출석", "name": "주간 개근 집사",
+     "desc": "연속 7일 출석 달성",
+     "stat": "attendance_streak", "goal": 7, "reward": ("stat_bonus", "offline", 0.15, "오프라인 효율 +15%")},
+    {"id": "attend_30", "category": "출석", "name": "이 구역의 지박령", "secret": True,
+     "desc": "연속 30일 출석 달성",
+     "stat": "attendance_streak", "goal": 30, "reward": ("stat_bonus", "prod", 0.30, "전체 생산력 +30%")},
+    {"id": "leave_used_1", "category": "출석", "name": "합법적 땡땡이", "secret": True,
+     "desc": "연차 휴가권을 사용해 연속 출석 방어하기",
+     "stat": "leave_used_count", "goal": 1, "reward": ("stat_bonus", "prod", 0.05, "전체 생산력 +5%")},
 ]
 
 HIDDEN_ITEMS = {ach["reward"]
@@ -179,24 +195,28 @@ def is_hidden(slot, value):
 
 
 REBIRTH_MILESTONES = [
-    {"req_churu": 1000, "bonus": 1.00, "desc": "1단계: 츄르 1천 개 (생산력 총 2배)"},
-    {"req_churu": 50000, "bonus": 3.00, "desc": "2단계: 츄르 5만 개 (생산력 총 4배)"},
-    {"req_churu": 1000000, "bonus": 9.00, "desc": "3단계: 츄르 1백만 개 (생산력 총 10배)"},
+    {"req_churu": 1000, "bonus": 1.00,
+        "desc": "1단계: 츄르 1천 개 (생산력 총 2배)"},
+    {"req_churu": 50000, "bonus": 4.00,
+        "desc": "2단계: 츄르 5만 개 (생산력 총 5배)"},
+    {"req_churu": 1000000, "bonus": 11.00,
+        "desc": "3단계: 츄르 1백만 개 (생산력 총 12배)"},
     {"req_churu": 25000000, "bonus": 24.00,
         "desc": "4단계: 츄르 2.5천만 개 (생산력 총 25배)"},
-    {"req_churu": 500000000, "bonus": 99.00,
-        "desc": "5단계: 츄르 5억 개 (생산력 총 100배)"},
-    {"req_churu": 10000000000, "bonus": 299.00,
-        "desc": "6단계: 츄르 100억 개 (생산력 총 300배)"},
-    {"req_churu": 250000000000, "bonus": 999.00,
-        "desc": "7단계: 츄르 2.5천억 개 (생산력 총 1,000배)"},
-    {"req_churu": 5000000000000, "bonus": 2999.00,
-        "desc": "8단계: 츄르 5조 개 (생산력 총 3,000배)"},
-    {"req_churu": 100000000000000, "bonus": 9999.00,
-        "desc": "9단계: 츄르 100조 개 (생산력 총 10,000배)"},
-    {"req_churu": 999999999999999, "bonus": 49999.00,
-        "desc": "10단계: 고양이 신 등극 (생산력 총 50,000배)"},
+    {"req_churu": 500000000, "bonus": 49.00,
+        "desc": "5단계: 츄르 5억 개 (생산력 총 50배)"},
+    {"req_churu": 10000000000, "bonus": 89.00,
+        "desc": "6단계: 츄르 100억 개 (생산력 총 90배)"},
+    {"req_churu": 250000000000, "bonus": 149.00,
+        "desc": "7단계: 츄르 2.5천억 개 (생산력 총 150배)"},
+    {"req_churu": 5000000000000, "bonus": 229.00,
+        "desc": "8단계: 츄르 5조 개 (생산력 총 230배)"},
+    {"req_churu": 100000000000000, "bonus": 319.00,
+        "desc": "9단계: 츄르 100조 개 (생산력 총 320배)"},
+    {"req_churu": 999999999999999, "bonus": 449.00,
+        "desc": "10단계: 고양이 신 등극 - 시즌 1 완료 (생산력 총 450배)"},
 ]
+
 
 INITIAL_CATS = {
     "cheese": {"name": "치즈 아깽이 🧀", "base_cost": 15, "cps": 1, "cost_multiplier": 1.12},
@@ -207,13 +227,13 @@ INITIAL_CATS = {
 INITIAL_UPGRADES = {
     "glove": {
         "name": "말랑 젤리 장갑 🧤", "base_cost": 50, "power_add": 1,
-        "cost_multiplier": 2.0, "max_level": None, "keep_on_rebirth": False,
-        "hint": "클릭 파워 +1 증가"
+        "cost_multiplier": 1.65, "max_level": 50, "keep_on_rebirth": True,
+        "hint": "클릭 파워 +1 (10Lv마다 증폭, 영구 유지)"
     },
     "massage": {
         "name": "고급 마사지기 💆", "base_cost": 300, "power_add": 5,
-        "cost_multiplier": 2.0, "max_level": None, "keep_on_rebirth": False,
-        "hint": "클릭 파워 +5 증가"
+        "cost_multiplier": 1.70, "max_level": 50, "keep_on_rebirth": True,
+        "hint": "클릭 파워 +5 (10Lv마다 증폭, 영구 유지)"
     },
     "overtime": {
         "name": "커피 믹스 야근 모드 ☕", "base_cost": 5000,
@@ -233,9 +253,13 @@ INITIAL_UPGRADES = {
     },
 }
 
-CAT_MILESTONES = [(10, 2), (25, 4), (50, 10), (100, 25), (200, 100)]
-BAIL_COST_RATIO = 0.30
+CAT_MILESTONE_STEP = 10
+
 XOR_SECRET_KEY = 0x5A
+
+CLICK_UPG_MILESTONES = [(10, 4), (20, 12), (30, 30), (40, 65), (50, 120)]
+CLICK_SYNERGY_STEP = 10      # 합산 몇 레벨마다 보너스를 줄지
+CLICK_SYNERGY_BONUS = 0.30   # 구간당 추가 배율 (+30%)
 
 GACHA_OUTCOMES = [
     (5.0,  "jackpot", 3.0),   # 5.0%  (0.0 ~ 5.0)
@@ -244,5 +268,47 @@ GACHA_OUTCOMES = [
     (99.4, "lose",    0.25),  # 34.4% (65.0 ~ 99.4)
     (100.0, "penalty", 0.0),  # 0.6%  (99.4 ~ 100.0)
 ]
-GACHA_PENALTY_MIN_RATIO = 0.50  # 고액 베팅 페널티 발동 기준 (50% 이상)
+GACHA_PENALTY_MIN_RATIO = 0.35  # 고액 베팅 페널티 발동 기준 (50% 이상)
+BAIL_COST_RATIO = 0.30
 MAX_CHURU = 1_000_000_000_000_000
+
+SLOT_NAMES = {
+    "fur": "털색",
+    "pattern": "무늬",
+    "eye": "눈색",
+    "eye_shape": "눈모양",
+    "hat": "모자",
+    "eyewear": "안경",
+    "neck": "목장식",
+    "mouth": "입",
+    "sticker": "스티커",
+}
+
+HIDDEN_ITEM_ACHIEVEMENTS = {
+    ach["reward"]: ach
+    for ach in ACHIEVEMENTS
+    if len(ach["reward"]) == 2
+}
+
+INITIAL_LEAVE_TICKETS = 2
+MAX_LEAVE_TICKETS = 5
+WEEKDAY_LEAVE_STEP = 3
+
+DAILY_CHURU_MINUTES = [(50, 3), (85, 5), (100, 10)]
+SPECIAL_TICKET_CHANCE = 0.10
+BONUS_GACHA_RATIO = 0.20
+
+
+def format_achievement_reward(ach, short=False):
+    rew = ach["reward"]
+    if len(rew) >= 4:
+        return rew[3]
+    if len(rew) == 2:
+        slot, ikey = rew
+        slot_kor = SLOT_NAMES.get(slot, slot)
+        item_name, _, item_bonus = STYLE_CATALOG[slot][ikey]
+        if short:
+            return f"[{slot_kor}] {item_name}"
+        bonus_pct = int(round(item_bonus * 100))
+        return f"히든 치장 [{slot_kor}] {item_name} (생산력 +{bonus_pct}%)"
+    return "히든 파츠" if short else "히든 꾸미기 파츠"

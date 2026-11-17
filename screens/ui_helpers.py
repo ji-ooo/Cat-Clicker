@@ -1,6 +1,6 @@
 # screens/ui_helpers.py
 import tkinter as tk
-from game_data import format_number
+from core.game_data import format_number
 
 
 class ChuruHoverLabel(tk.Label):
@@ -26,10 +26,12 @@ class ChuruHoverLabel(tk.Label):
 
     def refresh(self):
         if self.is_hovered:
-            raw = f"{self.data.churu:,.2f}" if isinstance(self.data.churu, (int, float)) else str(self.data.churu)
+            raw = f"{self.data.churu:,.3f}" if isinstance(
+                self.data.churu, (int, float)) else str(self.data.churu)
             self.config(text=self.hover_fmt.format(raw))
         else:
-            self.config(text=self.normal_fmt.format(format_number(self.data.churu)))
+            self.config(text=self.normal_fmt.format(
+                format_number(self.data.churu)))
 
 
 class AutoResetLabel(tk.Label):
@@ -56,7 +58,8 @@ class AutoResetLabel(tk.Label):
 
     def reset_now(self):
         self.cancel_reset()
-        self.config(text=self.default_text, fg=self.default_fg, bg=self.default_bg)
+        self.config(text=self.default_text,
+                    fg=self.default_fg, bg=self.default_bg)
 
     def cancel_reset(self):
         if self._reset_id:

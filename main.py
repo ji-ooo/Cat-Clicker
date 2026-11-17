@@ -7,11 +7,12 @@ import sys
 from PIL import Image, ImageDraw
 import pystray
 from pystray import MenuItem as item
-from game_data import GameData, format_number
+from core.game_data import GameData, format_number
 from screens.main_screen import MainGameScreen
 from screens.upgrade_screen import UpgradeShopScreen
 from screens.gacha_screen import GachaScreen
 from screens.stealth_screen import StealthScreen
+from config import ACHIEVEMENTS, format_achievement_reward
 
 
 class CuteCatGameApp:
@@ -28,6 +29,7 @@ class CuteCatGameApp:
         self.root.resizable(False, False)
 
         self.current_screen = "main"
+        self.is_gacha_spinning = False  # 통합 가챠 회전 상태 플래그
 
         self.root.protocol("WM_DELETE_WINDOW", self.on_close_window)
 
@@ -88,8 +90,9 @@ class CuteCatGameApp:
 
     def create_tray_icon(self):
         menu = (
-            item('열기', self.show_from_tray, default=True),
-            item('종료', self.exit_app)
+            item('열기', lambda icon, item: self.root.after(
+                0, self.show_from_tray), default=True),
+            item('종료', lambda icon, item: self.root.after(0, self.exit_app))
         )
 
         self.tray_icon = pystray.Icon(
@@ -119,7 +122,7 @@ class CuteCatGameApp:
 
     def hide_to_tray(self):
         self.data.is_hidden = True
-        self.data.save_game()
+        self.data.save_game(force_sync=True)
         self.root.withdraw()
 
     def show_from_tray(self, icon=None, item=None):
@@ -133,6 +136,7 @@ class CuteCatGameApp:
             self.root.title("말랑 고양이 키우기 v1.1")
 
         self.update_ui_display()
+        self.flush_pending_achievements()
 
     def exit_app(self, icon=None, item=None):
         for loop_id in self._loops.values():
@@ -143,12 +147,13 @@ class CuteCatGameApp:
                     pass
         self._loops.clear()
 
-        self.data.save_game()
+        self.data.save_game(force_sync=True)
         if self.tray_icon:
             self.tray_icon.stop()
         self.root.destroy()
 
     # --- 라우팅 및 화면 전환 제어 ---
+
     def _hide_all_normal_screens(self):
         self.main_screen.pack_forget()
         self.upgrade_screen.pack_forget()
@@ -180,7 +185,6 @@ class CuteCatGameApp:
         self.update_ui_display()
 
     def activate_stealth_mode(self, event=None):
-        # 이미 스텔스 모드라면 메모장 타이핑(Spacebar 등)을 방해하지 않고 즉시 종료
         if self.data.is_stealth:
             return
 
@@ -198,8 +202,26 @@ class CuteCatGameApp:
         self.stealth_screen.fake_text.focus_set()
         self.main_screen.close_all_popups()
 
+    def _format_daily_bonus_lines(self, daily_bonus):
+        if not daily_bonus:
+            return []
+        lines = [
+            f"💰 출근 수당 ({daily_bonus['daily_mins']}분치): +{format_number(daily_bonus['daily_churu'])} 츄르!"
+        ]
+        if daily_bonus.get("corp_state") == "permanent":
+            lines.append("💳 [법인카드 찬스] 획득! (업그레이드 우클릭 시 무료 강화)")
+        elif daily_bonus.get("corp_state") == "temp":
+            lines.append("💳 [임시 법인카드] 추가 획득! (한도 초과분 — 게임 종료 시 소멸!)")
+
+        if daily_bonus.get("gacha_state") == "permanent":
+            lines.append("🎟️ [성과금 티켓] 획득! (가챠 화면에서 무료 룰렛 1회 가능)")
+        elif daily_bonus.get("gacha_state") == "temp":
+            lines.append("🎟️ [임시 성과금 티켓] 추가 획득! (한도 초과분 — 게임 종료 시 소멸!)")
+        return lines
+
     def deactivate_stealth_mode(self, event=None):
         if self.data.is_stealth:
+            self.main_screen.close_all_popups()
             self.stealth_screen.pack_forget()
             self.stealth_screen.fake_text.pack_forget()
 
@@ -214,11 +236,85 @@ class CuteCatGameApp:
 
             self.root.title("말랑 고양이 키우기 v1.1")
             self.data.is_stealth = False
+            entry_res = self.data.claim_main_entry_rewards()
             self.update_ui_display()
+
+            msgs = []
+            if entry_res.get("used_leaves", 0) > 0:
+                msgs.append(
+                    f"🏖️ 연차 {entry_res['used_leaves']}장 자동 사용! 연속 출석이 방어되었다냥! (잔여: {self.data.leave_tickets}장)"
+                )
+
+            broken_streak = entry_res.get("broken_streak", 0)
+            if broken_streak > 0:
+                cost = self.data.get_leave_ticket_cost()
+                cost_str = format_number(cost)
+
+                if self.data.churu >= cost:
+                    want_recover = messagebox.askyesno(
+                        "🚨 연속 출석 끊김 위기!",
+                        f"보유 연차가 부족해 연속 {broken_streak}일 출석이 초기화되었다냥!\n\n"
+                        f"지금 긴급 연차 사유서를 구매해 복구할까요?\n"
+                        f"• 복구 비용: {cost_str} 츄르 (보유: {format_number(self.data.churu)} 츄르)\n"
+                        f"• 복구 시 연속 {broken_streak + 1}일차로 즉시 이어집니다!"
+                    )
+                    if want_recover:
+                        from datetime import date
+                        rec_res = self.data.recover_streak_with_leave(
+                            broken_streak, date.today().weekday() < 5
+                        )
+                        self.update_ui_display()
+                        msgs.append(
+                            f"💸 긴급 연차 구매 완료! (-{cost_str} 츄르)\n"
+                            f"📅 연속 출석 {self.data.stats['attendance_streak']}일차로 복구되었다냥!"
+                        )
+                        if rec_res.get("status") == "earned":
+                            msgs.append(
+                                f"🎁 평일 3일 출석 보너스! 연차 휴가권 +1장 지급! (보유: {self.data.leave_tickets}장)"
+                            )
+                        msgs.extend(self._format_daily_bonus_lines(rec_res))
+                    else:
+                        msgs.append("💦 복구를 포기해 연속 출석 1일차부터 다시 시작한다냥!")
+                        daily_bonus = self.data._roll_daily_attendance_bonuses(
+                            1)
+                        self.data.save_game()
+                        self.update_ui_display()
+                        msgs.extend(
+                            self._format_daily_bonus_lines(daily_bonus))
+                else:
+                    msgs.append(
+                        f"💦 연차 부족으로 연속 {broken_streak}일 출석이 초기화되었다냥!\n"
+                        f"(긴급 복구 비용 {cost_str} 츄르 부족 → 1일차부터 재시작)"
+                    )
+                    daily_bonus = self.data._roll_daily_attendance_bonuses(1)
+                    self.data.save_game()
+                    self.update_ui_display()
+                    msgs.extend(self._format_daily_bonus_lines(daily_bonus))
+            else:
+                if entry_res["attend_streak"]:
+                    msgs.append(f"📅 연속 출석 {entry_res['attend_streak']}일차 달성!")
+                if entry_res.get("earned_leave"):
+                    msgs.append(
+                        f"🎁 평일 3일 출석 보너스! 연차 휴가권 +1장 지급! (보유: {self.data.leave_tickets}장)"
+                    )
+                msgs.extend(self._format_daily_bonus_lines(
+                    entry_res.get("daily_bonus")))
+
+            if entry_res["offline"]:
+                sec = entry_res["offline"]["seconds"]
+                hrs, mins = sec // 3600, (sec % 3600) // 60
+                churu_str = format_number(entry_res["offline"]["churu"])
+                msgs.append(f"💤 부재중 보상 ({hrs}시간 {mins}분): +{churu_str} 츄르 획득!")
+
+            if msgs:
+                self.notify("🐾 집사 복귀 환영한다냥!", "\n\n".join(msgs))
+            self.check_and_notify_achievements()
+            self.flush_pending_achievements()
         else:
             self.activate_stealth_mode()
 
     # --- 백엔드 데이터 액션 처리 ---
+
     def handle_rename_cat(self):
         if self.data.is_stealth:
             return
@@ -244,9 +340,8 @@ class CuteCatGameApp:
         if result in ("purchased", "equipped"):
             self.main_screen.cat_canvas.customize(**self.data.cat_style)
             self.update_ui_display()
-            if hasattr(self.main_screen, "refresh_customize_popup"):
-                self.main_screen.refresh_customize_popup()
-                self.check_and_notify_achievements()
+            self.main_screen.refresh_customize_popup()
+            self.check_and_notify_achievements()
         elif result == "insufficient":
             self.notify("야옹-!", "선택한 코디를 모두 사기엔 츄르가 부족하다냥!")
 
@@ -298,13 +393,34 @@ class CuteCatGameApp:
         elif result == "insufficient":
             self.notify("야옹-!", "츄르가 부족하다냥!")
 
+    def handle_upgrade_corp_card(self, key):
+        result = self.data.buy_upgrade_with_corp_card(key)
+        if result == "success":
+            self.update_ui_display()
+            self.check_and_notify_achievements()
+        elif result == "no_card":
+            self.notify("법인카드 없음", "보유 중인 법인카드가 없다냥!")
+
+    def handle_bonus_gacha_start(self):
+        if self.is_gacha_spinning:
+            return {"status": "spinning"}
+        res = self.data.start_bonus_gacha()
+        if res.get("status") == "started":
+            self.is_gacha_spinning = True
+            self.update_ui_display()
+        return res
+
     def handle_gacha_start(self, bet_amount):
+        if self.is_gacha_spinning:
+            return {"status": "spinning"}
         res = self.data.start_gacha(bet_amount)
         if res.get("status") == "started":
+            self.is_gacha_spinning = True
             self.update_ui_display()
         return res
 
     def handle_gacha_finish(self, bet_amount, bet_ratio):
+        self.is_gacha_spinning = False
         res = self.data.resolve_gacha(bet_amount, bet_ratio)
         self.update_ui_display()
         self.check_and_notify_achievements()
@@ -396,10 +512,15 @@ class CuteCatGameApp:
         self._loops["game"] = self.root.after(loop_delay, self.update_game)
 
     def auto_save_and_tray_loop(self):
-        try:
-            self.data.save_game()
-        except Exception as e:
-            print(f"자동 저장 중 오류: {e}")
+        tick = getattr(self, "_save_tick_count", 0) + 1
+        self._save_tick_count = tick
+
+        if tick >= 6:  # 5초 * 6 = 30초마다 디스크 저장
+            self._save_tick_count = 0
+            try:
+                self.data.save_game(force_sync=False)
+            except Exception as e:
+                print(f"자동 저장 중 오류: {e}")
 
         if hasattr(self, 'tray_icon') and self.tray_icon:
             try:
@@ -418,16 +539,41 @@ class CuteCatGameApp:
         self._loops["stat"] = self.root.after(
             1000, self.track_time_and_achievements_loop)
 
+    def _format_achievement_lines(self, ach_list):
+        return "\n".join(
+            f"• [{a['name']}] 달성! ({format_achievement_reward(a, short=True)})"
+            for a in ach_list
+        )
+
+    def flush_pending_achievements(self):
+        """스텔스/트레이 중이거나 이전 세션에서 못 보고 끈 업적을 일반 화면 복귀 시 일괄 알림"""
+        if not getattr(self.data, "unseen_achievements", None):
+            return
+        if self.data.is_stealth or getattr(self.data, "is_hidden", False):
+            return
+
+        ach_map = {a["id"]: a for a in ACHIEVEMENTS}
+        queued = [ach_map[aid]
+                  for aid in self.data.unseen_achievements if aid in ach_map]
+
+        self.data.unseen_achievements.clear()
+        self.data.save_game()
+
+        if queued:
+            msg = "은밀하게 작업하는 동안 새로운 업적을 달성했다냥!\n\n" + \
+                self._format_achievement_lines(queued)
+            self.notify("🏆 밀린 업적 일괄 달성!", msg)
+
     def check_and_notify_achievements(self):
         newly = self.data.evaluate_achievements()
         if newly:
             self.update_ui_display()
-            lines = []
-            for a in newly:
-                rew = a["reward"]
-                reward_txt = rew[3] if len(rew) >= 4 else "히든 파츠 해금"
-                lines.append(f"• [{a['name']}] 달성! ({reward_txt})")
-            self.notify("🏆 업적 달성!", "\n".join(lines))
+            self.main_screen.refresh_achievement_popup()
+            self.main_screen.refresh_customize_popup()
+            if not self.data.is_stealth and not getattr(self.data, "is_hidden", False):
+                self.data.unseen_achievements.clear()
+                self.data.save_game()
+                self.notify("🏆 업적 달성!", self._format_achievement_lines(newly))
 
 
 if __name__ == "__main__":
