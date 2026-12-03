@@ -281,11 +281,12 @@ class CatCanvas(tk.Canvas):
         else:
             self._blit([".OO.", "OPPO"], ox + 16, oy +
                        15, {"O": out, "P": "#FF85A1"})
-            if self.style["mouth"] == "tongue":
-                self._blit([".OO.", "OPPO", "OPMO", ".OO."], ox + 16, oy + 18,
-                           {"O": "#9E1946", "P": "#FF8FA3", "M": "#D6336C"})
             self._blit(["...OO...", "O..OO..O", ".OO..OO."],
                        ox + 14, oy + 17, {"O": out})
+            # 메롱: ω 사이에서 아래로 내민 혀 (입 위에 덧그림)
+            if self.style["mouth"] == "tongue":
+                self._blit([".PP.", "OPPO", "OPMO", ".OO."], ox + 16, oy + 19,
+                           {"O": "#9E1946", "P": "#FF8FA3", "M": "#D6336C"})
 
         self._draw_mouth_item(fur, ox, oy + face_dy)
 
@@ -400,14 +401,14 @@ class CatCanvas(tk.Canvas):
             self._blit(["OOOOO", "OWOWO", "OWOWO", "OOOOO"], ox + 16, oy + 18,
                        {"O": out, "W": "#FFFFFF"})
         elif m == "fish":
-            self._blit(["..OOOOOO......OO.", ".OFFFFFFOO...OFFO", "OFXFFFFFGOO.OFFFO",
+            self._blit(["..OOOOOO......OO.", ".OFFFFFFOO...OFFO", "OFXFFFFFGOOOOFFFO",
                         ".OFFFFFFOO...OFFO", "..OOOOOO......OO."], ox + 18, oy + 17,
                        {"O": "#2B5876", "F": "#90CAF9", "G": "#64B5F6", "X": "#111111"})
         elif m == "churu":
-            self._blit([".........OOOOOO", ".....OOOOFFFFFF", ".OOOOFFFFFFPPPO",
-                        "OFFFFFFPPPPFFO.", "DOOOOOOOOOOOO.."], ox + 18, oy + 17,
+            self._blit(["..OOOOOOOOOOO.O", "DDFFFPPPPFFFFOO",
+                        "DDFFFPPPPFFFFOO", "..OOOOOOOOOOO.O"], ox + 16, oy + 19,
                        {"O": "#6A5ACD", "F": "#FFFFFF", "P": "#B39DDB", "D": "#E8A87C"})
-            self._px(ox + 18, oy + 22, "#E8A87C")
+            self._px(ox + 17, oy + 23, "#E8A87C")  # 입가에 맺힌 츄르 한 방울
         elif m == "mustache":
             self._blit(["..OOO...OOO..", ".OOOOO.OOOOO.",
                        "OO...OOO...OO"], ox + 12, oy + 16, {"O": out})
@@ -418,10 +419,10 @@ class CatCanvas(tk.Canvas):
             self._blit(["OOOOOO", "OFCCFO", "OFCCFO", "OOOOOO"], ox + 4, oy + 18,
                        {"O": "#B07D4F", "F": "#F3C99B", "C": "#E0A978"})
         elif st == "sweat":
-            self._blit(["..O..", ".OWO.", "OWFFO", "OFFFO", ".OOO."], ox + 30, oy + 5,
+            self._blit(["..O..", ".OWO.", "OWFFO", "OFFFO", ".OOO."], ox + 36, oy + 7,
                        {"O": "#2B7BBA", "F": "#90E0EF", "W": "#FFFFFF"})
         elif st == "star":
-            self._blit(["...O...", "..OYO..", "OOYYYOO", ".OYYYO.", ".OY.YO.", "O.....O"], ox + 4, oy + 17,
+            self._blit(["...O...", "..OYO..", "OOYYYOO", ".OYYYO.", ".OY.YO.", "O.....O"], ox + 5, oy + 17,
                        {"O": "#D49B1A", "Y": "#FFE066"})
         elif st == "paw":
             self._blit(["O.O.O", ".OOO.", "OOOOO", ".OOO."],
@@ -460,12 +461,13 @@ class CatCanvas(tk.Canvas):
             f = "#B8860B"
             self._blit([".OOOOO.", "O.....O", "O.....O", "O.....O", "O.....O", ".OOOOO."],
                        ox + 24, oy + 10, {"O": f})
-            for dy in (0, 2, 4, 6):
-                self._px(ox + 31, oy + 15 + dy, f)
+            for dx, dy in ((31, 15), (33, 16), (33, 18), (33, 20)):
+                self._px(ox + dx, oy + dy, f)
         elif e == "eyepatch":
             s = "#1A1A1F"
             self._rect(ox + 1, oy + 10, ox + 5, oy + 10, s)
-            self._rect(ox + 12, oy + 9, ox + 32, oy + 8, s)
+            for x in range(12, 35):
+                self._px(ox + x, oy + 9 - (x - 12) // 6, s)
             self._blit([".OOOOO.", "OWFFFFO", "OFFFFFO", "OFFFFFO", ".OOOOO."],
                        ox + 5, oy + 10, {"O": s, "F": "#2B2B33", "W": "#555566"})
 
@@ -544,7 +546,7 @@ class CatCanvas(tk.Canvas):
         elif h == "flower":
             self._blit(["..PP..", ".PWWP.", "PPYYPP", ".PWWP.", "..PP.."], ox + 5, oy + 1,
                        {"P": "#F06595", "W": "#FFF0F6", "Y": "#FFD43B"})
-            self._rect(ox + 10, oy + 5, ox + 12, oy + 6, "#5C940D")
+            self._blit([".LL", "LL."], ox + 10, oy + 4, {"L": "#5C940D"})
         elif h == "sprout":
             self._blit([".LLL.....LLL.", "LLLLL...LLLLL", ".LLL.SSS.LLL.", "......S......",
                         "......S......", "......S......"], ox + 12, oy - 2, {"L": "#82C91E", "S": "#5C940D"})
@@ -554,22 +556,22 @@ class CatCanvas(tk.Canvas):
                         "OOOOOOOOOOOOOOOOO"], ox + 10, oy - 2,
                        {"O": "#2B8A3E", "F": "#69DB7C", "W": "#FFFFFF", "B": "#111111", "P": "#FFA8A8"})
         elif h == "halo":
-            self._blit(["..OOOOOOOOOOOO..", "OOYYYYYYYYYYYYOO", "..OOOOOOOOOOOO.."], ox + 10, oy - 5,
+            self._blit(["..OOOOOOOOOOOO..", "OOYYYYYYYYYYYYOO", "..OOOOOOOOOOOO.."], ox + 10, oy - 3,
                        {"O": "#D99B00", "Y": "#FFF3BF"})
-            self._px(ox + 27, oy - 5, "#FFFFFF")
+            self._px(ox + 23, oy - 4, "#FFFFFF")  # 링 위에 반짝
         elif h == "ninja":
-            self._rect(ox + 7, oy + 5, ox + 28, oy + 7, "#2B3A4A")
+            self._rect(ox + 1, oy + 5, ox + 33, oy + 7, "#2B3A4A")
             self._blit(["OOOOOOOO", "OSSSSSSO", "OOOOOOOO"], ox +
                        14, oy + 5, {"O": "#6C7A89", "S": "#CFD8DC"})
             self._blit(["...OOO", "OOO...", "...OOO"],
-                       ox + 29, oy + 5, {"O": "#2B3A4A"})
+                       ox + 34, oy + 5, {"O": "#2B3A4A"})
         elif h == "nightcap":
             self._blit(["....OOOOOOOO........", "..OOFFFFFFFFOO......", ".OFFFFWFFFFFFFO.....",
                         "OFFFFFFFFWFFFFFO....", "BBBBBBBBBBBBBBBB.YY.", "BBBBBBBBBBBBBBBBYYYY",
                         "BBBBBBBBBBBBBBBB.YY."], ox + 10, oy - 2,
                        {"O": "#4C6EF5", "F": "#748FFC", "W": "#FFFFFF", "B": "#EDF2FF", "Y": "#FFE066"})
         elif h == "headphones":
-            self._rect(ox + 5, oy - 1, ox + 30, oy + 0, "#343A40")
+            self._rect(ox + 5, oy + 0, ox + 30, oy + 1, "#343A40")
             self._rect(ox + 3, oy + 1, ox + 4, oy + 8, "#343A40")
             self._rect(ox + 31, oy + 1, ox + 32, oy + 8, "#343A40")
             pad = ["OOOO", "OPFO", "OPFO", "OPFO", "OPFO", "OOOO"]
