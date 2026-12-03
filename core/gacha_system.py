@@ -3,7 +3,7 @@ import random
 from config import (
     GACHA_OUTCOMES,
     GACHA_PENALTY_MIN_RATIO,
-    BONUS_GACHA_RATIO,
+    BONUS_GACHA_MINUTES,
     BAIL_COST_RATIO,
     REBIRTH_MILESTONES,
 )
@@ -59,7 +59,7 @@ class GachaSystem:
         else:
             d.bonus_gacha_tickets -= 1
 
-        virtual_bet = max(100.0, round(d.churu * BONUS_GACHA_RATIO, 2))
+        virtual_bet = max(500.0, round(d.cps * BONUS_GACHA_MINUTES * 60, 2))
         d.save_game()
         return {"status": "started", "bet": virtual_bet, "bet_ratio": 0.0}
 
@@ -85,51 +85,46 @@ class GachaSystem:
                 break
 
         if outcome_status == "penalty":
-            if bet_ratio >= GACHA_PENALTY_MIN_RATIO:
-                if d.rebirth_tier > 0:
-                    if not d.is_cursed:
-                        d.is_cursed = True
-                        self._record_gacha_loss(bet_amount)
-                        d.calculate_costs_and_stats()
-                        d.save_game()
-                        return {
-                            "status": "cursed",
-                            "payout": 0,
-                            "bet": bet_amount,
-                            "bail_cost": self.get_bail_cost(),
-                        }
-                    else:
-                        d.rebirth_tier = max(0, d.rebirth_tier - 1)
-                        d.is_cursed = False
-                        d.stats["demoted_count"] = d.stats.get(
-                            "demoted_count", 0) + 1
-                        self._record_gacha_loss(bet_amount)
-                        d.calculate_costs_and_stats()
-                        d.save_game()
-                        return {
-                            "status": "demoted",
-                            "payout": 0,
-                            "bet": bet_amount,
-                            "new_tier": d.rebirth_tier,
-                        }
-                else:
-                    lost_all = d.churu
-                    d.churu = 0.0
-                    d.stats["bankrupt_count"] = d.stats.get(
-                        "bankrupt_count", 0) + 1
-                    self._record_gacha_loss(bet_amount + lost_all)
+            shield = d.get_skill_effect("ga_shield")
+            if shield > 0 and random.random() < shield:
+                outcome_status = "lose"
+                multiplier = 0.25
+            elif bet_ratio >= GACHA_PENALTY_MIN_RATIO and d.rebirth_tier > 0:
+                if not d.is_cursed:
+                    d.is_cursed = True
+                    self._record_gacha_loss(bet_amount)
+                    d.calculate_costs_and_stats()
                     d.save_game()
                     return {
-                        "status": "bankrupt",
+                        "status": "cursed",
                         "payout": 0,
                         "bet": bet_amount,
-                        "lost_extra": lost_all,
+                        "bail_cost": self.get_bail_cost(),
                     }
-            outcome_status = "lose"
-            multiplier = 0.25
+                else:
+                    d.rebirth_tier = max(0, d.rebirth_tier - 1)
+                    d.is_cursed = False
+                    d.stats["demoted_count"] = d.stats.get(
+                        "demoted_count", 0) + 1
+                    self._record_gacha_loss(bet_amount)
+                    d.calculate_costs_and_stats()
+                    d.save_game()
+                    return {
+                        "status": "demoted",
+                        "payout": 0,
+                        "bet": bet_amount,
+                        "new_tier": d.rebirth_tier,
+                    }
+            else:
+                outcome_status = "lose"
+                multiplier = 0.25
 
         if outcome_status in ("jackpot", "win"):
-            multiplier += d.get_achievement_stat_bonuses()["gacha"]
+            multiplier += (
+                d.get_achievement_stat_bonuses()["gacha"]
+                + d.get_skill_effect("ga_payout")
+                + d.get_relic_bonuses()["gacha"]
+            )
 
         payout = round(bet_amount * multiplier, 2)
         d._add_churu(payout)
@@ -141,9 +136,10 @@ class GachaSystem:
             d.stats["gacha_lose_streak"] = 0
             if outcome_status == "jackpot" and bet_ratio >= 0.99 and payout >= 1_000_000_000_000:
                 d.stats["gacha_allin_jackpot"] += 1
-        elif outcome_status == "draw":
-            d.stats["gacha_lose_streak"] = 0
-        else:
+        elif outcome_status != "draw":
             self._record_gacha_loss(bet_amount - payout)
+            if bet_ratio >= 0.99:
+                d.stats["allin_lose_count"] = d.stats.get(
+                    "allin_lose_count", 0) + 1
 
         return {"status": outcome_status, "payout": payout, "bet": bet_amount}

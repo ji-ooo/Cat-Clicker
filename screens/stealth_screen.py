@@ -1,13 +1,20 @@
 # screens/stealth_screen.py
+import json
+import os
+import time
 import tkinter as tk
-from core.game_data import format_number
-from screens.ui_helpers import ChuruHoverLabel, AutoResetLabel
 from config import ACHIEVEMENTS, MAX_LEAVE_TICKETS, format_achievement_reward
+from core.game_data import format_number
+from screens.ui_helpers import AutoResetLabel, ChuruHoverLabel
+from secret_codes import execute_secret_code
 
 
 class StealthScreen(tk.Frame):
     """보안 모드 (노션 토글 스타일 장보기 & 업무 메모 위장) 화면 컴포넌트"""
 
+    # ==========================================
+    # 1. 초기화 & 영역별 위젯 배치 (상단 -> 하단)
+    # ==========================================
     def __init__(self, parent, controller):
         super().__init__(parent, bg="#FFFFFF")
         self.controller = controller
@@ -20,7 +27,6 @@ class StealthScreen(tk.Frame):
             "samsek": "삼겹살 벌집",
             "black": "블랙타이거 새우"
         }
-
         self.name_map = {
             "glove": "주방용 청소 고무장갑",
             "massage": "가성비 어깨 안마기",
@@ -30,164 +36,104 @@ class StealthScreen(tk.Frame):
         }
 
         self.is_rebirth_hovered = False
-
-        # 노션 토글 상태 (모두 기본 접힘 False)
-        self.toggles = {
-            "cat": False,
-            "upg": False,
-            "ach": False,
-        }
+        self.toggles = {"cat": False, "upg": False, "ach": False}
         self._last_ach_snapshot = None
+
+        self._last_type_time = 0.0
+        self._memo_path = os.path.join(
+            self.data.base_path, "memo.json")
+        self._memo_save_after_id = None
 
         self.create_widgets()
 
     def create_widgets(self):
+        # --- [영역 1] 최상단 합산 영수증 & 멤버십 등급(환생/졸업/위약금) ---
         top_frame = tk.Frame(self, bg="#FFFFFF")
         top_frame.pack(fill=tk.X, padx=15, pady=(5, 2))
 
         self.label_offline_notice = tk.Label(
-            self,
-            text="",
-            font=("Malgun Gothic", 8, "bold"),
-            bg="#FFFDF0",
-            fg="#B8860B",
-            anchor="w",
-            padx=15,
-            pady=2
+            self, text="", font=("Malgun Gothic", 8, "bold"),
+            bg="#FFFDF0", fg="#B8860B", anchor="w", padx=15, pady=2
         )
 
         self.label_hidden_churu = ChuruHoverLabel(
-            top_frame,
-            data=self.data,
-            normal_fmt="● 이마트/다이소 합산 영수증: {} 원",
-            hover_fmt="{} 원",
-            font=("Malgun Gothic", 9),
-            bg="#FFFFFF",
-            fg="#666666",
-            width=36,
-            anchor="w",
-            justify=tk.LEFT
+            top_frame, data=self.data,
+            normal_fmt="● 이마트/다이소 합산 영수증: {} 원", hover_fmt="{} 원",
+            font=("Malgun Gothic", 9), bg="#FFFFFF", fg="#666666",
+            width=36, anchor="w", justify=tk.LEFT
         )
         self.label_hidden_churu.pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         self.btn_hidden_rebirth = tk.Button(
-            top_frame,
-            text="",
-            font=("Malgun Gothic", 9),
-            bg="#FFFFFF",
-            activebackground="#FFFFFF",
-            bd=0,
-            highlightthickness=0,
-            width=26,
-            justify=tk.RIGHT,
+            top_frame, text="", font=("Malgun Gothic", 9),
+            bg="#FFFFFF", activebackground="#FFFFFF",
+            bd=0, highlightthickness=0, width=26, justify=tk.RIGHT,
             command=self.on_top_right_btn_click
         )
         self.btn_hidden_rebirth.pack(side=tk.RIGHT, padx=2)
-
         self.btn_hidden_rebirth.bind("<Enter>", self.on_rebirth_enter)
         self.btn_hidden_rebirth.bind("<Leave>", self.on_rebirth_leave)
 
+        # --- [영역 2] 페이백(가챠) 바 & 근태(출석/법카) 정보 ---
         payback_frame = tk.Frame(self, bg="#FFFFFF")
         payback_frame.pack(fill=tk.X, padx=15, pady=(0, 2))
 
         self.label_payback_status = AutoResetLabel(
-            payback_frame,
-            default_text="▶ [이벤트] 페이백:",
-            default_fg="#555555",
-            default_bg="#FFFFFF",
-            font=("Malgun Gothic", 9),
-            anchor="w"
+            payback_frame, default_text="▶ [이벤트] 페이백:",
+            default_fg="#555555", default_bg="#FFFFFF",
+            font=("Malgun Gothic", 9), anchor="w"
         )
         self.label_payback_status.pack(side=tk.LEFT)
 
         for pct in (10, 35, 70, 100):
-            btn = tk.Button(
-                payback_frame,
-                text=f"[{pct}%]",
-                font=("Malgun Gothic", 9, "bold"),
-                bg="#FFFFFF",
-                activebackground="#F0F0F0",
+            tk.Button(
+                payback_frame, text=f"[{pct}%]", font=("Malgun Gothic", 9, "bold"),
+                bg="#FFFFFF", activebackground="#F0F0F0",
                 fg="#FF8C00" if pct >= 35 else "#4682B4",
-                bd=0,
-                highlightthickness=0,
-                cursor="hand2",
+                bd=0, highlightthickness=0, cursor="hand2",
                 command=lambda p=pct: self.on_stealth_gacha(p)
-            )
-            btn.pack(side=tk.LEFT, padx=1)
+            ).pack(side=tk.LEFT, padx=1)
 
         self.btn_stealth_bonus_gacha = tk.Button(
-            payback_frame,
-            text="",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF",
-            activebackground="#F0F0F0",
-            fg="#2E8B57",
-            bd=0,
-            highlightthickness=0,
-            cursor="hand2",
+            payback_frame, text="", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F0F0F0", fg="#2E8B57",
+            bd=0, highlightthickness=0, cursor="hand2",
             command=self.on_stealth_bonus_gacha
         )
         self.btn_stealth_bonus_gacha.pack(side=tk.LEFT, padx=2)
 
         self.btn_stealth_manual = tk.Button(
-            payback_frame,
-            text="[?]",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF",
-            activebackground="#F0F0F0",
-            fg="#888888",
-            bd=0,
-            highlightthickness=0,
-            cursor="hand2",
+            payback_frame, text="[?]", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F0F0F0", fg="#888888",
+            bd=0, highlightthickness=0, cursor="hand2",
             command=self.controller.main_screen.open_manual_popup
         )
         self.btn_stealth_manual.pack(side=tk.RIGHT, padx=(2, 0))
 
         self.label_stealth_leave = tk.Label(
-            self,
-            text="",
-            font=("Malgun Gothic", 9),
-            bg="#FFFFFF",
-            fg="#666666",
-            anchor="w",
-            padx=15
+            self, text="", font=("Malgun Gothic", 9),
+            bg="#FFFFFF", fg="#666666", anchor="w", padx=15
         )
         self.label_stealth_leave.pack(fill=tk.X, pady=(0, 3))
-
+        # --- [영역 3] 노션 토글 1: 이마트 장보기 목록 (고양이 영입) ---
         tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-
         cat_zone = tk.Frame(self, bg="#FFFFFF")
         cat_zone.pack(fill=tk.X, padx=15, pady=1)
 
         self.btn_toggle_cat = tk.Button(
-            cat_zone,
-            text="▶ 이마트 장보기 목록",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF",
-            activebackground="#F8F8F8",
-            fg="#FF8C00",
-            bd=0,
-            highlightthickness=0,
-            anchor="w",
-            cursor="hand2",
+            cat_zone, text="▶ 이마트 장보기 목록", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#FF8C00",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
             command=lambda: self.toggle_section("cat")
         )
         self.btn_toggle_cat.pack(fill=tk.X)
 
         self.cat_content = tk.Frame(cat_zone, bg="#FFFFFF")
         for key, cat in self.data.cats.items():
-            display_name = self.cat_map.get(key, cat['name'])
             btn = tk.Button(
-                self.cat_content,
-                text=f"  [ ] {display_name} / {cat['cost']}",
-                font=("Malgun Gothic", 9),
-                bg="#FFFFFF",
-                activebackground="#FFFFFF",
-                fg="#000000",
-                bd=0,
-                highlightthickness=0,
-                anchor="w",
-                cursor="hand2",
+                self.cat_content, text=f"  [ ] {self.cat_map.get(key, cat['name'])} / {cat['cost']}",
+                font=("Malgun Gothic", 9), bg="#FFFFFF", activebackground="#FFFFFF",
+                fg="#000000", bd=0, highlightthickness=0, anchor="w", cursor="hand2",
                 command=lambda k=key: self.controller.handle_buy(k)
             )
             btn.pack(fill=tk.X, pady=1)
@@ -195,40 +141,25 @@ class StealthScreen(tk.Frame):
                      k=key: self.controller.handle_buy_ten(k))
             self.cat_buttons[key] = btn
 
+        # --- [영역 4] 노션 토글 2: 다이소 구매 목록 (업그레이드) ---
         tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-
         upg_zone = tk.Frame(self, bg="#FFFFFF")
         upg_zone.pack(fill=tk.X, padx=15, pady=1)
 
         self.btn_toggle_upg = tk.Button(
-            upg_zone,
-            text="▶ 다이소 구매 목록",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF",
-            activebackground="#F8F8F8",
-            fg="#DC143C",
-            bd=0,
-            highlightthickness=0,
-            anchor="w",
-            cursor="hand2",
+            upg_zone, text="▶ 다이소 구매 목록", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#DC143C",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
             command=lambda: self.toggle_section("upg")
         )
         self.btn_toggle_upg.pack(fill=tk.X)
 
         self.upg_content = tk.Frame(upg_zone, bg="#FFFFFF")
         for key, upg in self.data.upgrades.items():
-            display_name = self.name_map.get(key, upg['name'])
             btn = tk.Button(
-                self.upg_content,
-                text=f"  [ ] {display_name} / {upg['cost']}",
-                font=("Malgun Gothic", 9),
-                bg="#FFFFFF",
-                activebackground="#FFFFFF",
-                fg="#000000",
-                bd=0,
-                highlightthickness=0,
-                anchor="w",
-                cursor="hand2",
+                self.upg_content, text=f"  [ ] {self.name_map.get(key, upg['name'])} / {upg['cost']}",
+                font=("Malgun Gothic", 9), bg="#FFFFFF", activebackground="#FFFFFF",
+                fg="#000000", bd=0, highlightthickness=0, anchor="w", cursor="hand2",
                 command=lambda k=key: self.controller.handle_upgrade_buy(k)
             )
             btn.pack(fill=tk.X, pady=1)
@@ -236,62 +167,139 @@ class StealthScreen(tk.Frame):
                      k=key: self.controller.handle_upgrade_corp_card(k))
             self.upg_buttons[key] = btn
 
+        # --- [영역 5] 노션 토글 3: 영수증 스탬프 미션 (업적) ---
         tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-
         ach_zone = tk.Frame(self, bg="#FFFFFF")
         ach_zone.pack(fill=tk.X, padx=15, pady=1)
 
         self.btn_toggle_ach = tk.Button(
-            ach_zone,
-            text="▶ 영수증 스탬프 미션",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF",
-            activebackground="#F8F8F8",
-            fg="#2E8B57",
-            bd=0,
-            highlightthickness=0,
-            anchor="w",
-            cursor="hand2",
+            ach_zone, text="▶ 영수증 스탬프 미션", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#2E8B57",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
             command=lambda: self.toggle_section("ach")
         )
         self.btn_toggle_ach.pack(fill=tk.X)
 
         self.ach_content = tk.Frame(ach_zone, bg="#FFFFFF")
         self.ach_text = tk.Text(
-            self.ach_content,
-            font=("Malgun Gothic", 8),
-            bg="#FAFAFA",
-            fg="#444444",
-            bd=0,
-            highlightthickness=0,
-            wrap=tk.WORD,
-            height=9,
-            padx=8,
-            pady=4,
-            cursor="arrow"
+            self.ach_content, font=("Malgun Gothic", 8), bg="#FAFAFA", fg="#444444",
+            bd=0, highlightthickness=0, wrap=tk.WORD, height=9, padx=8, pady=4, cursor="arrow"
         )
         self.ach_text.pack(fill=tk.X, pady=(2, 4))
         self.ach_text.config(state=tk.DISABLED)
 
+        # --- [영역 6] 하단 위장 업무 메모장 본문 ---
         tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-
         self.fake_text = tk.Text(
-            self,
-            font=("Malgun Gothic", 10),
-            bd=0,
-            highlightthickness=0,
-            wrap=tk.WORD,
-            padx=15,
-            pady=5
+            self, font=("Malgun Gothic", 10), bd=0, highlightthickness=0,
+            wrap=tk.WORD, padx=15, pady=5
         )
         self.fake_text.pack(fill=tk.BOTH, expand=True)
+        self.load_memo()
 
-        self.fake_text.insert(tk.END, "# TODO\n")
-        self.fake_text.insert(tk.END, "## 지난 주 금요일 메일 취합 회신 (중요 메일함)\n")
-        self.fake_text.insert(tk.END, "## ")
+        self.fake_text.bind("<KeyPress>", self._on_fake_text_key)
+        self.fake_text.bind("<KeyRelease>", self._schedule_memo_save)
+        self.fake_text.bind("<Return>", self._on_fake_text_return)
+
+    def load_memo(self):
+        default_text = "# TODO\n## 지난 주 금요일 메일 취합 회신 (중요 메일함)\n## "
+        content = default_text
+        if os.path.exists(self._memo_path):
+            try:
+                with open(self._memo_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict) and "content" in data:
+                    content = data["content"]
+            except Exception as e:
+                print(f"메모 불러오기 실패: {e}")
+
+        self.fake_text.delete("1.0", tk.END)
+        self.fake_text.insert("1.0", content)
+
+    def _schedule_memo_save(self, event=None):
+        if self._memo_save_after_id is not None:
+            try:
+                self.after_cancel(self._memo_save_after_id)
+            except Exception:
+                pass
+        self._memo_save_after_id = self.after(1500, self.save_memo_now)
+
+    def save_memo_now(self):
+        if self._memo_save_after_id is not None:
+            try:
+                self.after_cancel(self._memo_save_after_id)
+            except Exception:
+                pass
+            self._memo_save_after_id = None
+
+        try:
+            content = self.fake_text.get("1.0", "end-1c")
+            with open(self._memo_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"content": content, "updated_at": time.time()},
+                    f, ensure_ascii=False, indent=2
+                )
+        except Exception as e:
+            print(f"메모 저장 실패: {e}")
+
+    def _on_fake_text_key(self, event):
+        if event.keysym in (
+            "Escape", "Shift_L", "Shift_R", "Control_L", "Control_R",
+            "Alt_L", "Alt_R", "Caps_Lock", "Tab",
+            "Up", "Down", "Left", "Right", "Home", "End", "Prior", "Next",
+        ):
+            return
+
+        now = time.monotonic()
+        if now - self._last_type_time < 0.12:  # 0.12초 딜레이 (초당 최대 약 8.3회 인정)
+            return
+        self._last_type_time = now
+
+        self.controller.handle_stealth_typing(event)
+
+    def _on_fake_text_return(self, event=None):
+        line_start = self.fake_text.index("insert linestart")
+        line_end = self.fake_text.index("insert lineend")
+        raw_line = self.fake_text.get(line_start, line_end).strip()
+
+        res = execute_secret_code(raw_line, self.data)
+        if not res:
+            return None  # 일반 엔터는 기존처럼 정상 줄바꿈
+
+        replace_txt = res["message"]
+        self.fake_text.delete(line_start, line_end)
+        self.fake_text.insert(line_start, replace_txt)
+        new_end = f"{line_start} + {len(replace_txt)} chars"
+        self.fake_text.mark_set("insert", new_end)
+
+        if res["has_reward"]:
+            self.update_ui()
+            if res["notice"]:
+                self.label_payback_status.show_temp(
+                    text=f"▶ [정산] 특별 영수증 반영 ({res['notice']}):",
+                    fg="#2E8B57", duration_ms=2500
+                )
+
+        if res["keep"]:
+            self.fake_text.insert("insert", "\n")
+            self.save_memo_now()
+        else:
+            self.after(
+                1200,
+                lambda s=line_start, e=new_end: self._clear_secret_line(s, e)
+            )
+
+        return "break"
+
+    def _clear_secret_line(self, start_idx, end_idx):
+        try:
+            self.fake_text.delete(start_idx, end_idx)
+            self.save_memo_now()
+        except Exception:
+            pass
 
     # ==========================================
-    # 💡 노션 토글 섹션 제어 로직
+    # 2. 노션 토글 섹션 제어
     # ==========================================
 
     def toggle_section(self, key):
@@ -301,25 +309,18 @@ class StealthScreen(tk.Frame):
         if key == "cat":
             self.btn_toggle_cat.config(
                 text=f"{'▼' if is_open else '▶'} 이마트 장보기 목록")
-            if is_open:
-                self.cat_content.pack(fill=tk.X, pady=(2, 2))
-            else:
-                self.cat_content.pack_forget()
-
+            self.cat_content.pack(fill=tk.X, pady=(
+                2, 2)) if is_open else self.cat_content.pack_forget()
         elif key == "upg":
             self.btn_toggle_upg.config(
                 text=f"{'▼' if is_open else '▶'} 다이소 구매 목록")
-            if is_open:
-                self.upg_content.pack(fill=tk.X, pady=(2, 2))
-            else:
-                self.upg_content.pack_forget()
-
+            self.upg_content.pack(fill=tk.X, pady=(
+                2, 2)) if is_open else self.upg_content.pack_forget()
         elif key == "ach":
-            done_cnt = len(self.data.unlocked_achievements)
-            total_cnt = len(ACHIEVEMENTS)
+            done_cnt, total_cnt = len(
+                self.data.unlocked_achievements), len(ACHIEVEMENTS)
             self.btn_toggle_ach.config(
-                text=f"{'▼' if is_open else '▶'} 영수증 스탬프 미션 ({done_cnt}/{total_cnt})"
-            )
+                text=f"{'▼' if is_open else '▶'} 영수증 스탬프 미션 ({done_cnt}/{total_cnt})")
             if is_open:
                 self._refresh_stealth_achievements(force=True)
                 self.ach_content.pack(fill=tk.X, pady=(2, 2))
@@ -329,12 +330,11 @@ class StealthScreen(tk.Frame):
         self.update_ui()
 
     def _refresh_stealth_achievements(self, force=False):
-        done_cnt = len(self.data.unlocked_achievements)
-        total_cnt = len(ACHIEVEMENTS)
+        done_cnt, total_cnt = len(
+            self.data.unlocked_achievements), len(ACHIEVEMENTS)
         arrow = "▼" if self.toggles["ach"] else "▶"
         self.btn_toggle_ach.config(
-            text=f"{arrow} 영수증 스탬프 미션 ({done_cnt}/{total_cnt})"
-        )
+            text=f"{arrow} 영수증 스탬프 미션 ({done_cnt}/{total_cnt})")
 
         if not self.toggles["ach"]:
             return
@@ -343,30 +343,33 @@ class StealthScreen(tk.Frame):
             done_cnt,
             int(self.data.stats.get("pet_count", 0)),
             int(self.data.stats.get("stealth_seconds", 0) // 60),
-            int(self.data.churu)
+            int(self.data.churu),
+            int(self.data.stats.get("gacha_lose_streak", 0)),
+            int(self.data.stats.get("vault_cracked", 0)),
+            int(self.data.stats.get("missions_completed", 0)),
         )
         if not force and snapshot == self._last_ach_snapshot:
             return
         self._last_ach_snapshot = snapshot
 
+        sorted_achs = sorted(
+            ACHIEVEMENTS,
+            key=lambda a: (
+                1 if a["id"] in self.data.unlocked_achievements else 0)
+        )
+
         lines = []
-        for ach in ACHIEVEMENTS:
+        for ach in sorted_achs:
             done = ach["id"] in self.data.unlocked_achievements
             if ach.get("secret", False) and not done:
                 lines.append("  [ ] ??? - 비밀 미션 진행 중")
                 continue
-
             cur = self.data.stats.get(ach["stat"], 0)
-            if "seconds" in ach["stat"]:
-                prog = f"{int(cur // 60)}/{int(ach['goal'] // 60)}분"
-            else:
-                prog = f"{format_number(min(cur, ach['goal']))}/{format_number(ach['goal'])}"
-
+            prog = f"{int(cur // 60)}/{int(ach['goal'] // 60)}분" if "seconds" in ach[
+                "stat"] else f"{format_number(min(cur, ach['goal']))}/{format_number(ach['goal'])}"
             rew_txt = format_achievement_reward(ach, short=True)
-            mark = "V" if done else " "
-            status_txt = "완료" if done else prog
             lines.append(
-                f"  [{mark}] {ach['name']} ({status_txt}) → {rew_txt}")
+                f"  [{'V' if done else ' '}] {ach['name']} ({'완료' if done else prog}) → {rew_txt}")
 
         yview = self.ach_text.yview()
         self.ach_text.config(state=tk.NORMAL)
@@ -376,73 +379,55 @@ class StealthScreen(tk.Frame):
         self.ach_text.config(state=tk.DISABLED)
 
     # ==========================================
-    # 💡 스텔스 가챠 & 보석금(위약금) 핸들러
+    # 3. 페이백(가챠) & 등급(환생/졸업/위약금) 핸들러
     # ==========================================
+
     def on_stealth_gacha(self, pct):
         if self.controller.is_gacha_spinning:
             return
-
         bet_amount = round(self.data.churu * (pct / 100.0), 2)
         start_res = self.controller.handle_gacha_start(bet_amount)
         if start_res.get("status") != "started":
             self.label_payback_status.show_temp(
-                text="▶ [이벤트] 영수증 금액 부족 (응모 불가)", fg="#A0A0A0", duration_ms=2000
-            )
+                text="▶ [이벤트] 영수증 금액 부족 (응모 불가)", fg="#A0A0A0", duration_ms=2000)
             return
 
         self.label_payback_status.show_temp(
-            text="▶ [이벤트] 영수증 포인트 조회 중...", fg="#808080", duration_ms=None
-        )
-
-        confirmed_bet = start_res["bet"]
-        confirmed_ratio = start_res["bet_ratio"]
+            text="▶ [이벤트] 영수증 포인트 조회 중...", fg="#808080", duration_ms=None)
         self.after(1500, lambda: self._finish_stealth_gacha(
-            confirmed_bet, confirmed_ratio))
+            start_res["bet"], start_res["bet_ratio"]))
+
+    def on_stealth_bonus_gacha(self):
+        if self.controller.is_gacha_spinning:
+            return
+        start_res = self.controller.handle_bonus_gacha_start()
+        if start_res.get("status") != "started":
+            return
+        self.label_payback_status.show_temp(
+            text="▶ [성과금] 특별 포인트 조회 중...", fg="#2E8B57", duration_ms=None)
+        self.after(1500, lambda: self._finish_stealth_gacha(
+            start_res["bet"], 0.0))
 
     def _finish_stealth_gacha(self, bet_amount, bet_ratio):
         res = self.controller.handle_gacha_finish(bet_amount, bet_ratio)
         if not res:
             return
-
         status = res["status"]
         pay_str = format_number(res.get("payout", 0))
         actual_pct = int(
             round((res.get("payout", 0) / res["bet"]) * 100)) if res["bet"] > 0 else 0
 
-        if status == "jackpot":
-            msg, color = f"▶ [당첨!] {actual_pct}% 페이백 (+{pay_str}원):", "#2E8B57"
-        elif status == "win":
-            msg, color = f"▶ [성공] {actual_pct}% 페이백 (+{pay_str}원):", "#2E8B57"
-        elif status == "draw":
-            msg, color = f"▶ [반환] 100% 원금 반환 ({pay_str}원):", "#4682B4"
-        elif status == "lose":
-            msg, color = f"▶ [미당첨] 25% 부분 환급 ({pay_str}원):", "#808080"
-        elif status == "cursed":
-            msg, color = "▶ [경고!] 멤버십 등급 보류 (위약금 발생):", "#DC143C"
-        elif status == "bankrupt":
-            msg, color = "▶ [소멸] 포인트 전액 만료 처리:", "#DC143C"
-        elif status == "demoted":
-            new_t = res.get("new_tier", 0)
-            msg, color = f"▶ [강등!] 멤버십 {new_t}등급으로 영구 하락:", "#8B0000"
-        else:
-            msg, color = "▶ [이벤트] 페이백:", "#555555"
-
+        msg_map = {
+            "jackpot": (f"▶ [당첨!] {actual_pct}% 페이백 (+{pay_str}원):", "#2E8B57"),
+            "win": (f"▶ [성공] {actual_pct}% 페이백 (+{pay_str}원):", "#2E8B57"),
+            "draw": (f"▶ [반환] 100% 원금 반환 ({pay_str}원):", "#4682B4"),
+            "lose": (f"▶ [미당첨] 25% 부분 환급 ({pay_str}원):", "#808080"),
+            "cursed": ("▶ [경고!] 멤버십 등급 보류 (위약금 발생):", "#DC143C"),
+            "demoted": (f"▶ [강등!] 멤버십 {res.get('new_tier', 0)}등급으로 영구 하락:", "#8B0000"),
+        }
+        msg, color = msg_map.get(status, ("▶ [이벤트] 페이백:", "#555555"))
         self.label_payback_status.show_temp(
             text=msg, fg=color, duration_ms=3000)
-
-    def on_stealth_bonus_gacha(self):
-        if self.controller.is_gacha_spinning:
-            return
-
-        start_res = self.controller.handle_bonus_gacha_start()
-        if start_res.get("status") != "started":
-            return
-
-        self.label_payback_status.show_temp(
-            text="▶ [성과금] 특별 포인트 조회 중...", fg="#2E8B57", duration_ms=None
-        )
-        confirmed_bet = start_res["bet"]
-        self.after(1500, lambda: self._finish_stealth_gacha(confirmed_bet, 0.0))
 
     def on_top_right_btn_click(self):
         if self.data.is_cursed:
@@ -450,22 +435,28 @@ class StealthScreen(tk.Frame):
         else:
             self.controller.handle_rebirth()
 
-    # ==========================================
-    # 💡 마우스 호버 이벤트 핸들러
-    # ==========================================
     def on_rebirth_enter(self, event):
         self.is_rebirth_hovered = True
-        if not self.data.is_cursed and hasattr(self.data, 'check_next_rebirth_milestone'):
-            can_rebirth, milestone = self.data.check_next_rebirth_milestone()
-            if can_rebirth == False and milestone is not None:
-                required_total = int(milestone["req_churu"])
-                self.btn_hidden_rebirth.config(
-                    text=f"{format_number(required_total)} 원")
+        if self.data.is_cursed:
+            self.btn_hidden_rebirth.config(
+                text=f"[클릭 시 위약금 {format_number(self.data.get_bail_cost())} 원 납부]")
+            return
+        if self.data.can_graduate_normal():
+            self.btn_hidden_rebirth.config(text="[클릭 시 일반 세계 수료 및 아지트 개방]")
+            return
+        can_rebirth, milestone = self.data.check_next_rebirth_milestone()
+        if can_rebirth in (True, False) and milestone is not None:
+            self.btn_hidden_rebirth.config(
+                text=f"[{self.data.rebirth_tier + 1}등급 기준: {format_number(int(milestone['req_churu']))} 원]"
+            )
 
     def on_rebirth_leave(self, event):
         self.is_rebirth_hovered = False
         self.update_ui()
 
+    # ==========================================
+    # 4. UI 실시간 갱신
+    # ==========================================
     def update_ui(self):
         self.label_hidden_churu.refresh()
         self._refresh_stealth_achievements()
@@ -480,90 +471,76 @@ class StealthScreen(tk.Frame):
         bonus_cnt = self.data.get_total_bonus_gacha()
         if bonus_cnt > 0:
             self.btn_stealth_bonus_gacha.config(
-                text=f"[성과금({bonus_cnt})]", state=tk.NORMAL, fg="#2E8B57", cursor="hand2"
-            )
+                text=f"[성과금({bonus_cnt})]", state=tk.NORMAL, fg="#2E8B57", cursor="hand2")
         else:
             self.btn_stealth_bonus_gacha.config(
-                text="", state=tk.DISABLED, cursor=""
-            )
+                text="", state=tk.DISABLED, cursor="")
 
         if self.data.is_cursed:
             bail_cost = self.data.get_bail_cost()
             can_pay = self.data.churu >= bail_cost
-            base_text = f"[!] 위약금 납부 ({format_number(bail_cost)}원)"
-            state_val = tk.NORMAL if can_pay else tk.DISABLED
-            fg_val = "#DC143C" if can_pay else "#A9A9A9"
-            cursor_val = "hand2" if can_pay else ""
-            self.btn_hidden_rebirth.config(
-                text=base_text, state=state_val, fg=fg_val, activeforeground=fg_val, cursor=cursor_val
-            )
-        elif hasattr(self.data, 'check_next_rebirth_milestone'):
+            if not self.is_rebirth_hovered:
+                self.btn_hidden_rebirth.config(
+                    text=f"[!] 위약금 정산 ({format_number(bail_cost)}원)",
+                    state="normal" if can_pay else "disabled",
+                    fg="#DC143C" if can_pay else "#B0BEC5",
+                    activeforeground="#DC143C", cursor="hand2" if can_pay else "arrow"
+                )
+        elif self.data.can_graduate_normal():
+            if not self.is_rebirth_hovered:
+                self.btn_hidden_rebirth.config(
+                    text="[★] 최종 수료: 비밀 아지트 개방", state="normal",
+                    fg="#8E24AA", activeforeground="#8E24AA", cursor="hand2"
+                )
+        else:
             can_rebirth, _ = self.data.check_next_rebirth_milestone()
-
-            if can_rebirth == "max_tier":
-                base_text = "[VIP BLACK 산정 완료]"
-                state_val = tk.DISABLED
-                fg_val = "#808080"
-                cursor_val = ""
-            elif can_rebirth:
-                base_text = "[!] 신세계 멤버십 등급 갱신"
-                state_val = tk.NORMAL
-                fg_val = "#FF8C00"
-                cursor_val = "hand2"
+            if can_rebirth is True:
+                base_text, state_val, fg_val, cursor_val = "[!] 신세계 멤버십 등급 갱신", "normal", "#D81B60", "hand2"
+            elif can_rebirth == "max_tier":
+                base_text, state_val, fg_val, cursor_val = "최고 멤버십 등급 (VIP)", "disabled", "#9E9E9E", "arrow"
             else:
-                base_text = "[-] 멤버십 실적 산정 중"
-                state_val = tk.DISABLED
-                fg_val = "#A9A9A9"
-                cursor_val = ""
+                base_text, state_val, fg_val, cursor_val = "신세계 멤버십 등급 갱신", "disabled", "#9E9E9E", "arrow"
 
-            if not (self.is_rebirth_hovered and can_rebirth == False):
+            if not (self.is_rebirth_hovered and can_rebirth in (True, False)):
                 self.btn_hidden_rebirth.config(
                     text=base_text, state=state_val, fg=fg_val, activeforeground=fg_val, cursor=cursor_val
                 )
 
         for key, cat in self.data.cats.items():
             btn = self.cat_buttons.get(key)
-            if btn:
-                display_name = self.cat_map.get(key, cat['name'])
-                cost_1 = format_number(cat["cost"])
-                cost_10 = format_number(cat["cost_ten"])
-                mult, next_target = self.data.get_cat_milestone_info(
-                    cat["count"])
-
-                if next_target:
-                    count_str = f"{cat['count']}/{next_target}개" + \
-                        (f", x{mult}" if mult > 1 else "")
-                else:
-                    count_str = f"{cat['count']}개, MAX x{mult}"
-
-                if self.data.churu >= cat["cost"]:
-                    btn.config(
-                        text=f"  [ ] {display_name} ({count_str}) / {cost_1} | 우: {cost_10}",
-                        fg="#000000", activeforeground="#000000"
-                    )
-                else:
-                    btn.config(
-                        text=f"  [X] {display_name} ({count_str}) / {cost_1} | 우: {cost_10}",
-                        fg="#A0A0A0", activeforeground="#A0A0A0"
-                    )
+            if not btn:
+                continue
+            display_name = self.cat_map.get(key, cat['name'])
+            if not self.data.is_hard_slot_unlocked(key):
+                btn.config(text=f"  [-] {display_name} (품절 / 입고 대기 중)",
+                           fg="#C0C0C0", activeforeground="#C0C0C0")
+                continue
+            cost_1, cost_10 = format_number(
+                cat["cost"]), format_number(cat["cost_ten"])
+            mult, next_target = self.data.get_cat_milestone_info(cat["count"])
+            count_str = f"{cat['count']}/{next_target}개" + (
+                f", x{mult}" if mult > 1 else "") if next_target else f"{cat['count']}개, MAX x{mult}"
+            can_buy = self.data.churu >= cat["cost"]
+            btn.config(
+                text=f"  [{' ' if can_buy else 'X'}] {display_name} ({count_str}) / {cost_1} | 우: {cost_10}",
+                fg="#000000" if can_buy else "#A0A0A0", activeforeground="#000000" if can_buy else "#A0A0A0"
+            )
 
         for key, upg in self.data.upgrades.items():
             btn = self.upg_buttons.get(key)
-            if btn:
-                display_name = self.name_map.get(key, upg['name'])
-                card_tag = " | 우:법카" if corp_cnt > 0 else ""
-                if self.data.is_upgrade_maxed(key):
-                    btn.config(
-                        text=f"  [V] {display_name} (구매 완료 / MAX)", fg="#2E8B57", activeforeground="#2E8B57")
-                elif self.data.churu >= upg["cost"]:
-                    btn.config(
-                        text=f"  [ ] {display_name} ({upg['level']}개) / {format_number(upg['cost'])}{card_tag}", fg="#000000", activeforeground="#000000")
-                elif corp_cnt > 0:
-                    btn.config(
-                        text=f"  [C] {display_name} ({upg['level']}개) / 법인카드 가능{card_tag}", fg="#C71585", activeforeground="#C71585")
-                else:
-                    btn.config(
-                        text=f"  [X] {display_name} ({upg['level']}개) / {format_number(upg['cost'])}", fg="#A0A0A0", activeforeground="#A0A0A0")
+            if not btn:
+                continue
+            display_name = self.name_map.get(key, upg['name'])
+            card_tag = " (법)" if corp_cnt > 0 else ""
+            if self.data.is_upgrade_maxed(key):
+                btn.config(text=f"  [V] {display_name} (구매 완료 / MAX)",
+                           fg="#2E8B57", activeforeground="#2E8B57")
+            else:
+                can_buy = self.data.churu >= upg["cost"]
+                btn.config(
+                    text=f"  [{' ' if can_buy else 'X'}] {display_name} ({upg['level']}개) / {format_number(upg['cost'])}{card_tag}",
+                    fg="#000000" if can_buy else "#A0A0A0", activeforeground="#000000" if can_buy else "#A0A0A0"
+                )
 
         if getattr(self.data, "pending_offline_reward", None):
             sec = self.data.pending_offline_reward["seconds"]
@@ -575,6 +552,5 @@ class StealthScreen(tk.Frame):
             if not self.label_offline_notice.winfo_ismapped():
                 self.label_offline_notice.pack(
                     fill=tk.X, after=self.label_hidden_churu.master)
-        else:
-            if self.label_offline_notice.winfo_ismapped():
-                self.label_offline_notice.pack_forget()
+        elif self.label_offline_notice.winfo_ismapped():
+            self.label_offline_notice.pack_forget()

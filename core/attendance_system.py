@@ -8,6 +8,7 @@ from config import (
     DAILY_CHURU_MINUTES,
     SPECIAL_TICKET_CHANCE,
 )
+from core.mission_system import MAX_VAULT_KEYS
 
 
 class AttendanceSystem:
@@ -30,7 +31,9 @@ class AttendanceSystem:
                 mins = m
                 break
 
-        daily_churu = max(mins * 50, int(d.cps * mins * 60))
+        base_daily = max(mins * 50, int(d.cps * mins * 60))
+        daily_churu = round(
+            base_daily * (1.0 + d.get_skill_effect("ga_daily_boost")), 2)
         d._add_churu(daily_churu)
         d.stats["total_churu"] = round(d.stats["total_churu"] + daily_churu, 2)
 
@@ -47,11 +50,17 @@ class AttendanceSystem:
             if random.random() < SPECIAL_TICKET_CHANCE:
                 gacha_state = d._grant_special_ticket("gacha")
 
+        got_vault_key = False
+        if d.vault_keys < MAX_VAULT_KEYS and random.random() < 0.15:
+            d.vault_keys += 1
+            got_vault_key = True
+
         return {
             "daily_churu": daily_churu,
             "daily_mins": mins,
             "corp_state": corp_state,
             "gacha_state": gacha_state,
+            "got_vault_key": got_vault_key,
         }
 
     def recover_streak_with_leave(self, prev_streak, is_today_weekday):

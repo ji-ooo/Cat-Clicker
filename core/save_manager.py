@@ -1,21 +1,26 @@
-# save_manager.py
+# core/save_manager.py
 import json
 import os
 import shutil
 import time
 import base64
+from datetime import datetime
 from config import (
     XOR_SECRET_KEY,
     MAX_CHURU,
     MAX_LEAVE_TICKETS,
     INITIAL_LEAVE_TICKETS,
+    FIRST_GRADUATE_SP_REWARD,
 )
 
 
 class SaveManager:
+    MAX_DAILY_BACKUPS = 5
+
     def __init__(self, data):
         self.data = data
         self.save_file_path = os.path.join(data.base_path, "save_data.json")
+        self.backup_dir = os.path.join(data.base_path, "backups")
         self._save_locked = False
 
     def _xor_cipher(self, data_str):
@@ -31,23 +36,71 @@ class SaveManager:
         xored = base64.b64decode(raw_str.encode("ascii")).decode("utf-8")
         return self._xor_cipher(xored)
 
+    def _serialize_mode(self, st):
+        return {
+            "cat_name": st.cat_name,
+            "cat_style": st.cat_style,
+            "churu": st.churu,
+            "rebirth_tier": st.rebirth_tier,
+            "is_cursed": st.is_cursed,
+            "cats_count": {k: v["count"] for k, v in st.cats.items()},
+            "upgrades_level": {k: v["level"] for k, v in st.upgrades.items()},
+        }
+
+    def _deserialize_mode(self, st, src):
+        st.cat_name = src.get("cat_name", st.cat_name)
+        if isinstance(src.get("cat_style"), dict):
+            st.cat_style.update(src["cat_style"])
+        st.churu = min(float(MAX_CHURU), float(src.get("churu", 0.0)))
+        st.rebirth_tier = src.get("rebirth_tier", 0)
+        st.is_cursed = bool(src.get("is_cursed", False))
+
+        cats_data = src.get("cats_count") or src.get("cats") or {}
+        for key, count in cats_data.items():
+            if key in st.cats:
+                st.cats[key]["count"] = count
+
+        upgs_data = src.get("upgrades_level") or src.get("upgrades") or {}
+        for key, level in upgs_data.items():
+            if key in st.upgrades:
+                st.upgrades[key]["level"] = level
+
     def save_game(self, force_sync=False):
         if self._save_locked:
             return
 
         d = self.data
+        norm_st = d.modes["normal"]
         save_dict = {
-            "churu": d.churu,
-            "rebirth_tier": d.rebirth_tier,
-            "is_cursed": d.is_cursed,
-            "cat_name": d.cat_name,
-            "cat_style": d.cat_style,
+            "active_mode": d.active_mode,
+            "graduates": d.graduates,
+            "hard_leader_id": d.hard_leader_id,
+            "deployed_slots": d.deployed_slots,
+            "active_missions": d.active_missions,
+            "mission_board": d.mission_board,
+            "mystery_crates": d.mystery_crates,
+            "vault_keys": d.vault_keys,
+            "core_keys": d.core_keys,
+            "relics": d.relics,
+            "appraisal_session": d.appraisal_session,
+            "vault_session": d.vault_session,
+            "modes": {
+                "normal": self._serialize_mode(norm_st),
+                "hard": self._serialize_mode(d.modes["hard"]),
+            },
+            "skill_points": d.skill_points,
+            "skill_levels": d.skill_levels,
+            "claimed_rebirth_sp_tiers": d.claimed_rebirth_sp_tiers,
+            "first_graduate_sp_claimed": d.first_graduate_sp_claimed,
+            "churu": norm_st.churu,
+            "rebirth_tier": norm_st.rebirth_tier,
+            "is_cursed": norm_st.is_cursed,
+            "cat_name": norm_st.cat_name,
+            "cats_count": {k: v["count"] for k, v in norm_st.cats.items()},
             "unlocked_styles": d.unlocked_styles,
             "unlocked_achievements": list(d.unlocked_achievements),
             "unseen_achievements": d.unseen_achievements,
             "stats": d.stats,
-            "cats_count": {k: v["count"] for k, v in d.cats.items()},
-            "upgrades_level": {k: v["level"] for k, v in d.upgrades.items()},
             "last_save_time": time.time(),
             "last_attend_date": d.last_attend_date,
             "pending_offline_reward": d.pending_offline_reward,
@@ -60,6 +113,7 @@ class SaveManager:
         try:
             if os.path.exists(self.save_file_path) and os.path.getsize(self.save_file_path) > 10:
                 shutil.copy2(self.save_file_path, self.save_file_path + ".bak")
+                self._create_daily_snapshot()
 
             tmp_file = self.save_file_path + ".tmp"
             encoded = self._encode_save(
@@ -74,8 +128,110 @@ class SaveManager:
         except Exception as e:
             print(f"저장 중 오류 발생: {e}")
 
+    def _create_daily_snapshot(self):
+        try:
+            os.makedirs(self.backup_dir, exist_ok=True)
+            today_str = datetime.now().strftime("%Y%m%d")
+            daily_path = os.path.join(
+                self.backup_dir, f"daily_{today_str}.bak")
+
+            if not os.path.exists(daily_path):
+                shutil.copy2(self.save_file_path, daily_path)
+
+            files = sorted(
+                f for f in os.listdir(self.backup_dir)
+                if f.startswith("daily_") and f.endswith(".bak")
+            )
+            while len(files) > self.MAX_DAILY_BACKUPS:
+                oldest = files.pop(0)
+                try:
+                    os.remove(os.path.join(self.backup_dir, oldest))
+                except Exception:
+                    pass
+        except Exception as e:
+            print(f"일일 백업 생성 오류: {e}")
+
+    def get_backup_list(self):
+        results = []
+        candidates = []
+        cur_mode = getattr(self.data, "active_mode", "normal")
+
+        if os.path.exists(self.backup_dir):
+            daily_files = sorted(
+                (f for f in os.listdir(self.backup_dir)
+                 if f.startswith("daily_") and f.endswith(".bak")),
+                reverse=True
+            )
+            for fname in daily_files:
+                date_part = fname[6:14]
+                label = f"📅 {date_part[:4]}-{date_part[4:6]}-{date_part[6:8]} 일일 스냅샷"
+                candidates.append(
+                    (label, os.path.join(self.backup_dir, fname)))
+
+        auto_bak = self.save_file_path + ".bak"
+        if os.path.exists(auto_bak):
+            candidates.append(("⚡ 직전 자동 저장 백업", auto_bak))
+
+        for label, path in candidates:
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    raw = f.read().strip()
+                info = json.loads(self._decode_save(raw))
+                saved_ts = info.get("last_save_time") or os.path.getmtime(path)
+                time_str = datetime.fromtimestamp(
+                    saved_ts).strftime("%m/%d %H:%M")
+
+                modes_dict = info.get("modes") or {}
+                m_info = modes_dict.get(cur_mode) if isinstance(
+                    modes_dict.get(cur_mode), dict) else info
+
+                cats = m_info.get("cats_count") or {}
+                total_cats = sum(cats.values()) if isinstance(
+                    cats, dict) else 0
+                ach_cnt = len(info.get("unlocked_achievements") or [])
+                default_name = "아지트 요원" if cur_mode == "hard" else "밤티냥이"
+
+                results.append({
+                    "label": label,
+                    "path": path,
+                    "time_str": time_str,
+                    "mode": cur_mode,
+                    "cat_name": m_info.get("cat_name", default_name),
+                    "rebirth_tier": m_info.get("rebirth_tier", 0),
+                    "is_cursed": bool(m_info.get("is_cursed", False)),
+                    "churu": float(m_info.get("churu", 0.0)),
+                    "total_cats": total_cats,
+                    "ach_cnt": ach_cnt,
+                })
+            except Exception:
+                continue
+
+        return results
+
+    def restore_from_backup(self, backup_path):
+        if not os.path.exists(backup_path):
+            return False
+        try:
+            if os.path.exists(self.save_file_path):
+                os.makedirs(self.backup_dir, exist_ok=True)
+                shutil.copy2(
+                    self.save_file_path,
+                    os.path.join(self.backup_dir, "before_restore.bak")
+                )
+
+            if self._try_load_file(backup_path):
+                self._save_locked = False
+                self.data.save_locked = False
+                self.data.pending_offline_reward = None
+                self.save_game(force_sync=True)
+                return True
+        except Exception as e:
+            print(f"백업 복구 실패: {e}")
+        return False
+
     def load_game(self):
         self._save_locked = False
+        self.data.save_locked = False
         bak_file = self.save_file_path + ".bak"
 
         if self._try_load_file(self.save_file_path):
@@ -94,6 +250,7 @@ class SaveManager:
             except Exception:
                 pass
             self._save_locked = True
+            self.data.save_locked = True
             print(f"세이브 파일 손상으로 자동 저장이 잠겼습니다. 원본 격리: {corrupt_backup}")
 
     def _try_load_file(self, filepath):
@@ -115,10 +272,98 @@ class SaveManager:
             return False
 
     def _apply_save_dict(self, save_dict):
+        import uuid
+        from core.mission_system import generate_mission_board, evaluate_agent_traits
+
         d = self.data
-        d.cat_name = save_dict.get("cat_name", "밤티냥이")
-        if isinstance(save_dict.get("cat_style"), dict):
-            d.cat_style.update(save_dict["cat_style"])
+        if isinstance(save_dict.get("graduates"), list):
+            d.graduates = save_dict["graduates"]
+            for ag in d.graduates:
+                if not ag.get("id"):
+                    ag["id"] = uuid.uuid4().hex[:10]
+                if not ag.get("specialty"):
+                    tr = evaluate_agent_traits(ag.get("style", {}))
+                    fur_bonus, spec_name, _ = d.get_fur_agent_info(tr["fur"])
+                    ag["fur"] = tr["fur"]
+                    ag["specialty"] = spec_name
+                    ag["outfit_bonus"] = fur_bonus
+                ag.setdefault("missions_done", 0)
+                ag.setdefault("restyle_count", 0)
+
+        d.hard_leader_id = save_dict.get("hard_leader_id")
+        leader = d.get_hard_leader()
+        if leader:
+            d.modes["hard"].cat_name = leader["name"]
+            d.modes["hard"].cat_style = dict(leader["style"])
+
+        if isinstance(save_dict.get("deployed_slots"), dict):
+            for sk in ("cheese", "samsek", "black"):
+                aid = save_dict["deployed_slots"].get(sk)
+                d.deployed_slots[sk] = aid if d.get_agent_by_id(aid) else None
+        else:
+            d.deployed_slots = {"cheese": None, "samsek": None, "black": None}
+            for idx, sk in enumerate(("cheese", "samsek", "black")):
+                if idx < len(d.graduates):
+                    d.deployed_slots[sk] = d.graduates[idx]["id"]
+
+        if isinstance(save_dict.get("active_missions"), list):
+            d.active_missions = [
+                m for m in save_dict["active_missions"]
+                if isinstance(m, dict) and m.get("agent_ids")
+            ]
+        else:
+            d.active_missions = []
+
+        if isinstance(save_dict.get("mission_board"), list) and save_dict["mission_board"]:
+            d.mission_board = save_dict["mission_board"]
+        else:
+            d.mission_board = generate_mission_board(4)
+
+        if isinstance(save_dict.get("mystery_crates"), dict):
+            for k in ("normal", "rare", "legend"):
+                d.mystery_crates[k] = int(
+                    save_dict["mystery_crates"].get(k, 0))
+
+        d.vault_keys = int(save_dict.get("vault_keys", 0))
+        d.core_keys = int(save_dict.get("core_keys", 0))
+
+        if isinstance(save_dict.get("relics"), dict):
+            d.relics = {k: int(v)
+                        for k, v in save_dict["relics"].items() if int(v) > 0}
+        d.appraisal_session = save_dict.get("appraisal_session", None)
+        d.vault_session = save_dict.get("vault_session", None)
+
+        saved_mode = save_dict.get("active_mode", "normal")
+        d.active_mode = saved_mode if (
+            saved_mode in d.modes and (
+                saved_mode == "normal" or len(d.graduates) > 0)
+        ) else "normal"
+
+        if isinstance(save_dict.get("modes"), dict):
+            for m_key in ("normal", "hard"):
+                if isinstance(save_dict["modes"].get(m_key), dict):
+                    self._deserialize_mode(
+                        d.modes[m_key], save_dict["modes"][m_key])
+        else:
+            self._deserialize_mode(d.modes["normal"], save_dict)
+
+        d.skill_points = int(save_dict.get("skill_points", 0))
+        if isinstance(save_dict.get("skill_levels"), dict):
+            for k, v in save_dict["skill_levels"].items():
+                if k in d.skill_levels:
+                    d.skill_levels[k] = int(v)
+        d.claimed_rebirth_sp_tiers = list(
+            save_dict.get("claimed_rebirth_sp_tiers", []))
+        d.first_graduate_sp_claimed = bool(
+            save_dict.get("first_graduate_sp_claimed", False))
+
+        for m_key in ("normal", "hard"):
+            for t in range(1, d.modes[m_key].rebirth_tier + 1):
+                d._grant_rebirth_tier_sp_if_new(m_key, t)
+        if len(d.graduates) > 0 and not d.first_graduate_sp_claimed:
+            d.first_graduate_sp_claimed = True
+            d.skill_points += FIRST_GRADUATE_SP_REWARD
+
         if isinstance(save_dict.get("unlocked_styles"), dict):
             for k, v in save_dict["unlocked_styles"].items():
                 if k in d.unlocked_styles and isinstance(v, list):
@@ -132,29 +377,16 @@ class SaveManager:
                 if k in d.stats:
                     d.stats[k] = v
 
-        d.churu = min(float(MAX_CHURU), float(save_dict.get("churu", 0.0)))
-        d.rebirth_tier = save_dict.get("rebirth_tier", 0)
-        d.is_cursed = bool(save_dict.get("is_cursed", False))
-
-        if d.stats["rebirth_count"] < d.rebirth_tier:
-            d.stats["rebirth_count"] = d.rebirth_tier
-        if d.stats["total_churu"] < d.churu:
-            d.stats["total_churu"] = d.churu
-
-        cats_data = save_dict.get("cats_count") or save_dict.get("cats") or {}
-        for key, count in cats_data.items():
-            if key in d.cats:
-                d.cats[key]["count"] = count
-
-        upgs_data = save_dict.get(
-            "upgrades_level") or save_dict.get("upgrades") or {}
-        for key, level in upgs_data.items():
-            if key in d.upgrades:
-                d.upgrades[key]["level"] = level
+        norm_st = d.modes["normal"]
+        if d.stats["rebirth_count"] < norm_st.rebirth_tier:
+            d.stats["rebirth_count"] = norm_st.rebirth_tier
+        if d.stats["total_churu"] < norm_st.churu:
+            d.stats["total_churu"] = norm_st.churu
 
         d.sync_static_stats()
         d.evaluate_achievements()
-        d.calculate_costs_and_stats()
+        d.calculate_costs_and_stats("normal")
+        d.calculate_costs_and_stats("hard")
 
         d.last_attend_date = save_dict.get("last_attend_date", "")
         d.pending_offline_reward = save_dict.get(
@@ -172,7 +404,8 @@ class SaveManager:
         if last_time and d.cps > 0:
             elapsed = time.time() - float(last_time)
             if elapsed >= 180:
-                MAX_OFFLINE_SEC = 8 * 3600
+                MAX_OFFLINE_SEC = int(
+                    (8 + d.get_skill_effect("ga_offline_cap")) * 3600)
                 prev_sec = d.pending_offline_reward["seconds"] if d.pending_offline_reward else 0
                 prev_churu = d.pending_offline_reward["churu"] if d.pending_offline_reward else 0.0
 
@@ -188,6 +421,7 @@ class SaveManager:
 
     def delete_save_files(self):
         self._save_locked = False
+        self.data.save_locked = False
         for path in (self.save_file_path, self.save_file_path + ".bak", self.save_file_path + ".tmp"):
             if os.path.exists(path):
                 try:

@@ -1,158 +1,137 @@
 # screens/main_screen.py
+import time
 import tkinter as tk
 from cat_canvas import CatCanvas
-from core.game_data import format_number
-from screens.popups import CustomizePopup, AchievementPopup, ManualPopup
-from screens.ui_helpers import ChuruHoverLabel
 from config import MAX_CHURU, MAX_LEAVE_TICKETS
+from core.game_data import format_number
+from core.mission_system import AGENT_RANKS
+from screens.popups import ManualPopup
+from screens.ui_helpers import ChuruHoverLabel
 
 
 class MainGameScreen(tk.Frame):
+    # ==========================================
+    # 1. 초기화 & 영역별 위젯 배치 (상단 -> 하단)
+    # ==========================================
     def __init__(self, parent, controller):
         super().__init__(parent, bg=controller.bg_color)
         self.controller = controller
         self.data = controller.data
 
         self.shop_buttons = {}
-        self._custom_win = None
-        self._ach_win = None
         self._manual_win = None
 
         self.create_widgets()
 
     def create_widgets(self):
+        # --- [영역 1] 최상단 재화 · 생산력 · 환생 · 근태 정보 ---
         self.label_churu = ChuruHoverLabel(
-            self,
-            data=self.data,
-            normal_fmt="🐾 츄르: {} 개",
-            hover_fmt="{} 개",
+            self, data=self.data,
+            normal_fmt="🐾 츄르: {} 개", hover_fmt="{} 개",
             font=("Malgun Gothic", 20, "bold"),
-            bg=self.controller.bg_color,
-            fg="#D2691E",
+            bg=self.controller.bg_color, fg="#D2691E",
         )
         self.label_churu.pack(pady=3)
 
         self.label_cps = tk.Label(
-            self,
-            text="",
-            font=("Malgun Gothic", 11),
-            bg=self.controller.bg_color,
-            fg="#8B4513",
+            self, text="", font=("Malgun Gothic", 11),
+            bg=self.controller.bg_color, fg="#8B4513",
         )
         self.label_cps.pack()
 
         self.label_rebirth_info = tk.Label(
-            self,
-            text="",
-            font=("Malgun Gothic", 10, "bold"),
-            bg=self.controller.bg_color,
-            fg="#9400D3",
+            self, text="", font=("Malgun Gothic", 10, "bold"),
+            bg=self.controller.bg_color, fg="#9400D3",
         )
         self.label_rebirth_info.pack(pady=1)
 
         self.label_leave_info = tk.Label(
-            self,
-            text="",
-            font=("Malgun Gothic", 9, "bold"),
-            bg=self.controller.bg_color,
-            fg="#2E8B57",
+            self, text="", font=("Malgun Gothic", 9, "bold"),
+            bg=self.controller.bg_color, fg="#2E8B57",
         )
         self.label_leave_info.pack(pady=(0, 1))
 
+        self.btn_switch_mode = tk.Button(
+            self, text="🌙 말랑 비밀 아지트로 이동",
+            font=("Malgun Gothic", 9, "bold"),
+            bg="#2F4F4F", fg="#FFD700",
+            activebackground="#1C3030", activeforeground="#FFD700",
+            relief=tk.GROOVE, cursor="hand2",
+            command=self.controller.handle_switch_mode,
+        )
+
+        # --- [영역 2] 고양이 이름 & 기능 서브 메뉴 바 ---
         name_frame = tk.Frame(self, bg=self.controller.bg_color)
-        name_frame.pack(pady=(2, 0))
+        name_frame.pack(pady=(2, 1))
 
         self.label_cat_name = tk.Label(
-            name_frame,
-            text="",
-            font=("Malgun Gothic", 11, "bold"),
-            bg=self.controller.bg_color,
-            fg="#5C3317",
+            name_frame, text="", font=("Malgun Gothic", 11, "bold"),
+            bg=self.controller.bg_color, fg="#5C3317",
         )
-        self.label_cat_name.pack(side=tk.LEFT, padx=(0, 5))
+        self.label_cat_name.pack(side=tk.LEFT, padx=(0, 6))
 
         self.btn_rename = tk.Button(
-            name_frame,
-            text="✏️이름 변경",
-            font=("Malgun Gothic", 8, "bold"),
-            bg="#FFE4C4",
-            fg="#8B4513",
-            relief=tk.GROOVE,
-            cursor="hand2",
+            name_frame, text="✏ 이름 변경", font=("Malgun Gothic", 8, "bold"),
+            bg="#FFE4C4", fg="#8B4513", relief=tk.GROOVE, cursor="hand2",
             command=self.controller.handle_rename_cat,
         )
         self.btn_rename.pack(side=tk.LEFT)
 
-        self.btn_customize = tk.Button(
-            name_frame,
-            text="🎨 꾸미기 상점",
-            font=("Malgun Gothic", 8, "bold"),
-            bg="#FFDAB9",
-            fg="#8B4513",
-            relief=tk.GROOVE,
-            cursor="hand2",
-            command=self.open_customize_popup,
+        self.btn_change_leader = tk.Button(
+            name_frame, text="🔄 대표 교대", font=("Malgun Gothic", 8, "bold"),
+            bg="#2D3748", fg="#FFD700", relief=tk.GROOVE, cursor="hand2",
+            command=self.controller.handle_change_hard_leader,
         )
-        self.btn_customize.pack(side=tk.LEFT, padx=(4, 0))
 
-        self.btn_achievements = tk.Button(
-            name_frame,
-            text="🏆 업적",
-            font=("Malgun Gothic", 8, "bold"),
-            bg="#FFFACD",
-            fg="#B8860B",
-            relief=tk.GROOVE,
-            cursor="hand2",
-            command=self.open_achievement_popup,
-        )
-        self.btn_achievements.pack(side=tk.LEFT, padx=(3, 0))
+        self.sub_menu_frame = tk.Frame(self, bg=self.controller.bg_color)
+        self.sub_menu_frame.pack(pady=(1, 2))
+        sub_buttons = [
+            ("btn_customize", "🎨 꾸미기", "#FFDAB9", "#8B4513",
+             self.controller.show_customize_screen),
+            ("btn_achievements", "🏆 업적", "#FFFACD", "#B8860B",
+             self.controller.show_achievement_screen),
+            ("btn_skills", "🌟 스킬", "#E6E6FA", "#4B0082",
+             self.controller.show_skill_screen),
+            ("btn_vault", "🔐 자물쇠", "#E0F2FE", "#0369A1",
+             self.controller.show_vault_screen),
+            ("btn_missions", "🌐 작전파견", "#2D3748", "#FFD700",
+             self.controller.show_mission_screen),
+            ("btn_manual", "📖 설명서", "#E0FFFF", "#008B8B", self.open_manual_popup),
+        ]
+        for attr, txt, bg_c, fg_c, cmd in sub_buttons:
+            btn = tk.Button(
+                self.sub_menu_frame, text=txt, font=(
+                    "Malgun Gothic", 8, "bold"),
+                bg=bg_c, fg=fg_c, relief=tk.GROOVE, cursor="hand2", command=cmd,
+            )
+            btn.pack(side=tk.LEFT, padx=2)
+            setattr(self, attr, btn)
 
-        self.btn_manual = tk.Button(
-            name_frame,
-            text="📖 설명서",
-            font=("Malgun Gothic", 8, "bold"),
-            bg="#E0FFFF",
-            fg="#008B8B",
-            relief=tk.GROOVE,
-            cursor="hand2",
-            command=self.open_manual_popup,
-        )
-        self.btn_manual.pack(side=tk.LEFT, padx=(3, 0))
-
+        # --- [영역 3] 중앙 고양이 캔버스 & 긴급 스텔스 안내 ---
         self.cat_canvas = CatCanvas(self, width=300, height=210)
         self.cat_canvas.pack(pady=3)
         self.cat_canvas.config(cursor="hand2")
         self.cat_canvas.bind("<Button-1>", self.controller.handle_cat_click)
 
         self.label_tip = tk.Label(
-            self,
-            text="🚨 사람 지나갈 때 [Spacebar]를 누르세요!",
+            self, text="🚨 사람 지나갈 때 [Spacebar]를 누르세요!",
             font=("Malgun Gothic", 9, "bold"),
-            bg=self.controller.bg_color,
-            fg="#FF0000",
+            bg=self.controller.bg_color, fg="#FF0000",
         )
         self.label_tip.pack(pady=1)
 
+        # --- [영역 4] 고양이 / 아지트 요원 영입 상점 ---
         shop_outer_frame = tk.LabelFrame(
-            self,
-            text="🛒 고양이 영입 상점 🛒",
+            self, text="🛒 고양이 영입 상점 🛒",
             font=("Malgun Gothic", 10, "bold"),
-            bg=self.controller.bg_color,
-            fg="#8B4513",
-            padx=15,
-            pady=5
+            bg=self.controller.bg_color, fg="#8B4513", padx=15, pady=5
         )
         shop_outer_frame.pack(fill=tk.X, padx=25, pady=3)
 
         for key in self.data.cats.keys():
             btn = tk.Button(
-                shop_outer_frame,
-                text="",
-                font=("Malgun Gothic", 9),
-                height=2,
-                bg="#FFFFFF",
-                bd=2,
-                relief=tk.GROOVE,
+                shop_outer_frame, text="", font=("Malgun Gothic", 9),
+                height=2, bg="#FFFFFF", bd=2, relief=tk.GROOVE,
                 command=lambda k=key: self.controller.handle_buy(k),
             )
             btn.pack(fill=tk.X, pady=2)
@@ -160,18 +139,15 @@ class MainGameScreen(tk.Frame):
                      k=key: self.controller.handle_buy_ten(k))
             self.shop_buttons[key] = btn
 
+        # --- [영역 5] 하단 환생 & 보조 화면 이동 버튼 바 ---
         ctrl_frame = tk.Frame(self, bg=self.controller.bg_color)
         ctrl_frame.pack(fill=tk.X, padx=25, pady=3)
 
         self.btn_rebirth = tk.Button(
-            ctrl_frame,
-            text="🔮 고양이 천국으로 환생하기",
+            ctrl_frame, text="🔮 고양이 천국으로 환생하기",
             font=("Malgun Gothic", 10, "bold"),
-            bg="#8A2BE2",
-            fg="#FFFFFF",
-            activebackground="#4B0082",
-            height=1,
-            command=self.controller.handle_rebirth,
+            bg="#8A2BE2", fg="#FFFFFF", activebackground="#4B0082",
+            height=1, command=self.controller.handle_rebirth,
         )
         self.btn_rebirth.pack(fill=tk.X, pady=1)
 
@@ -179,70 +155,37 @@ class MainGameScreen(tk.Frame):
         sub_ctrl_frame.pack(fill=tk.X, pady=1)
 
         self.btn_go_upgrade = tk.Button(
-            sub_ctrl_frame,
-            text="🏪 업그레이드",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FFA500",
-            fg="#FFFFFF",
-            activebackground="#FF8C00",
-            height=1,
+            sub_ctrl_frame, text="🏪 업그레이드", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFA500", fg="#FFFFFF", activebackground="#FF8C00", height=1,
             command=self.controller.show_upgrade_screen,
         )
         self.btn_go_upgrade.pack(
             side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 2))
 
         self.btn_go_gacha = tk.Button(
-            sub_ctrl_frame,
-            text="🎰 츄르 가챠",
-            font=("Malgun Gothic", 9, "bold"),
-            bg="#FF1493",
-            fg="#FFFFFF",
-            activebackground="#C71585",
-            height=1,
+            sub_ctrl_frame, text="🎰 츄르 가챠", font=("Malgun Gothic", 9, "bold"),
+            bg="#FF1493", fg="#FFFFFF", activebackground="#C71585", height=1,
             command=self.controller.show_gacha_screen,
         )
         self.btn_go_gacha.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
 
+        self.btn_go_backup = tk.Button(
+            sub_ctrl_frame, text="🕒 백업", font=("Malgun Gothic", 9, "bold"),
+            bg="#4682B4", fg="#FFFFFF", activebackground="#2B547E", height=1,
+            command=self.controller.show_backup_screen,
+        )
+        self.btn_go_backup.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=2)
+
         self.btn_reset = tk.Button(
-            sub_ctrl_frame,
-            text="초기화",
-            font=("Malgun Gothic", 9),
-            bg="#FFB6C1",
-            fg="#FF0000",
-            activebackground="#FF69B4",
-            height=1,
+            sub_ctrl_frame, text="초기화", font=("Malgun Gothic", 9),
+            bg="#FFB6C1", fg="#FF0000", activebackground="#FF69B4", height=1,
             command=self.controller.handle_reset,
         )
         self.btn_reset.pack(side=tk.RIGHT, expand=True, fill=tk.X, padx=(2, 0))
 
-    # ─────────────────────────────────────────
-    #  팝업 제어 및 갱신 위임
-    # ─────────────────────────────────────────
-
-    def open_customize_popup(self):
-        if self.data.is_stealth:
-            return
-        if self._custom_win and self._custom_win.winfo_exists():
-            self._custom_win.lift()
-            return
-        self._custom_win = CustomizePopup(self, self.controller)
-
-    def refresh_customize_popup(self):
-        if self._custom_win and self._custom_win.winfo_exists():
-            self._custom_win.refresh()
-
-    def open_achievement_popup(self):
-        if self.data.is_stealth:
-            return
-        if self._ach_win and self._ach_win.winfo_exists():
-            self._ach_win.lift()
-            return
-        self._ach_win = AchievementPopup(self, self.controller)
-
-    def refresh_achievement_popup(self):
-        if self._ach_win and self._ach_win.winfo_exists():
-            self._ach_win.refresh()
-
+    # ==========================================
+    # 2. 설명서 팝업 제어
+    # ==========================================
     def open_manual_popup(self):
         if self._manual_win and self._manual_win.winfo_exists():
             self._manual_win.lift()
@@ -250,16 +193,64 @@ class MainGameScreen(tk.Frame):
         self._manual_win = ManualPopup(self, self.controller)
 
     def close_all_popups(self):
-        for win in (self._custom_win, self._ach_win, self._manual_win):
-            if win and win.winfo_exists():
-                win.destroy()
+        if self._manual_win and self._manual_win.winfo_exists():
+            self._manual_win.destroy()
 
-    # ─────────────────────────────────────────
-    #  메인 화면 UI 업데이트
-    # ─────────────────────────────────────────
-
+    # ==========================================
+    # 3. UI 실시간 갱신 & 모드 테마 동기화
+    # ==========================================
     def update_ui(self):
-        self.label_cat_name.config(text=f"🏷 {self.data.cat_name}")
+        is_hard = (self.data.active_mode == "hard")
+        self._apply_mode_theme(is_hard)
+
+        if len(self.data.graduates) > 0:
+            self.btn_switch_mode.config(
+                text="🏠 집(노말 모드)으로 돌아가기" if is_hard else "🌙 말랑 비밀 아지트로 이동",
+                bg="#4A5568" if is_hard else "#2F4F4F",
+                fg="#FFFFFF" if is_hard else "#FFD700",
+            )
+            if not self.btn_switch_mode.winfo_ismapped():
+                self.btn_switch_mode.pack(
+                    pady=(2, 2), after=self.label_leave_info)
+        elif self.btn_switch_mode.winfo_ismapped():
+            self.btn_switch_mode.pack_forget()
+
+        if is_hard and len(self.data.graduates) > 0:
+            leader = self.data.get_hard_leader()
+            if leader:
+                self.data.modes["hard"].cat_name = leader["name"]
+            if not self.btn_change_leader.winfo_ismapped():
+                self.btn_change_leader.pack(side=tk.LEFT, padx=(4, 0))
+        elif self.btn_change_leader.winfo_ismapped():
+            self.btn_change_leader.pack_forget()
+
+        v_keys = getattr(self.data, "vault_keys", 0)
+        if not self.btn_vault.winfo_ismapped():
+            self.btn_vault.pack(side=tk.LEFT, padx=2, before=self.btn_manual)
+        self.btn_vault.config(
+            text=f"🔐 자물쇠({v_keys})" if (
+                v_keys > 0 or self.data.vault_session) else "🔐 자물쇠"
+        )
+
+        if len(self.data.graduates) > 0:
+            if not self.btn_missions.winfo_ismapped():
+                self.btn_missions.pack(
+                    side=tk.LEFT, padx=2, before=self.btn_manual)
+            has_done = any(time.time() >= m["end_time"]
+                           for m in self.data.active_missions)
+            if has_done:
+                self.btn_missions.config(
+                    text="🎁 작전완료!", bg="#38A169", fg="#FFFFFF")
+            else:
+                cnt = len(self.data.active_missions)
+                self.btn_missions.config(
+                    text=f"🌐 작전({cnt}/2)" if cnt > 0 else "🌐 작전파견", bg="#2D3748", fg="#FFD700"
+                )
+        elif self.btn_missions.winfo_ismapped():
+            self.btn_missions.pack_forget()
+
+        mode_tag = "🌙 [아지트] " if is_hard else "🏷 "
+        self.label_cat_name.config(text=f"{mode_tag}{self.data.cat_name}")
         self.label_churu.refresh()
         if self.data.churu >= MAX_CHURU:
             self.label_churu.config(text="🐾 츄르: 1000T 개 (MAX)")
@@ -267,65 +258,132 @@ class MainGameScreen(tk.Frame):
             text=f"⚡ 최종 생산: {format_number(self.data.cps)}/초 | 👆 클릭당: +{format_number(self.data.click_power)}"
         )
 
-        bonus_percentage = int(self.data.total_rebirth_bonus * 100)
+        bonus_pct = int(self.data.total_rebirth_bonus * 100)
         if self.data.is_cursed:
             eff_tier = self.data.get_effective_rebirth_tier()
             self.label_rebirth_info.config(
-                text=f"⚠️ 저주 적용: {eff_tier}단계 효과 (원래 {self.data.rebirth_tier}단계 | 보너스: +{bonus_percentage}%)",
+                text=f"⚠️ 저주 적용: {eff_tier}단계 효과 (원래 {self.data.rebirth_tier}단계 | 보너스: +{bonus_pct}%)",
                 fg="#DC143C"
             )
         else:
             self.label_rebirth_info.config(
-                text=f"현재 환생: {self.data.rebirth_tier}단계 (영구 생산력 보너스: +{bonus_percentage}%)",
+                text=f"현재 환생: {self.data.rebirth_tier}단계 (영구 생산력 보너스: +{bonus_pct}%)",
                 fg="#9400D3"
             )
 
         streak = self.data.stats.get("attendance_streak", 0)
         self.label_leave_info.config(
-            text=f"📅 연속 출석: {streak}일 | 🏖️ 보유 연차: {self.data.leave_tickets}/{MAX_LEAVE_TICKETS}장"
+            text=f"📅 연속 출석: {streak}일 | 🏖️ 출석 보호권: {self.data.leave_tickets}/{MAX_LEAVE_TICKETS}장"
         )
 
-        can_rebirth, milestone = self.data.check_next_rebirth_milestone()
-        if can_rebirth == "cursed":
-            bail_str = format_number(self.data.get_bail_cost())
+        sp = self.data.skill_points
+        self.btn_skills.config(
+            text=f"🌟 스킬({sp})" if sp > 0 else "🌟 스킬",
+            bg="#DDA0DD" if sp > 0 else "#E6E6FA", fg="#4B0082"
+        )
+
+        if len(self.data.graduates) > 0:
+            if not self.btn_missions.winfo_ismapped():
+                self.btn_missions.pack(
+                    side=tk.LEFT, padx=2, before=self.btn_manual)
+            has_done = any(time.time() >= m["end_time"]
+                           for m in self.data.active_missions)
+            if has_done:
+                self.btn_missions.config(
+                    text="🎁 작전완료!", bg="#38A169", fg="#FFFFFF")
+            else:
+                cnt = len(self.data.active_missions)
+                self.btn_missions.config(
+                    text=f"🌐 작전({cnt}/2)" if cnt > 0 else "🌐 작전파견", bg="#2D3748", fg="#FFD700"
+                )
+        elif self.btn_missions.winfo_ismapped():
+            self.btn_missions.pack_forget()
+
+        if self.data.can_graduate_normal():
             self.btn_rebirth.config(
-                text=f"⚠️ 저주 상태! 가챠 화면에서 보석금({bail_str}) 납부 필요",
-                state=tk.DISABLED, bg="#DC143C"
-            )
-        elif can_rebirth == "max_tier":
-            self.btn_rebirth.config(
-                text="🔮 최고 단계 환생 완료 (전설의 집사)",
-                state=tk.DISABLED, bg="#555555"
-            )
-        elif can_rebirth:
-            self.btn_rebirth.config(
-                text=f"🔮 환생 가능! ({format_number(milestone['req_churu'])} 츄르 달성)",
-                state=tk.NORMAL, bg="#8A2BE2"
-            )
+                text="🔮 고양이 천국으로 환생하기", state=tk.NORMAL, bg="#8A2BE2")
         else:
-            self.btn_rebirth.config(
-                text=f"🔒 환생 잠김 ({format_number(milestone['req_churu'])} 츄르 필요)",
-                state=tk.DISABLED, bg="#A9A9A9"
+            can_rebirth, milestone = self.data.check_next_rebirth_milestone()
+            if can_rebirth == "cursed":
+                self.btn_rebirth.config(
+                    text=f"⚠️ 저주 상태! 가챠 화면에서 보석금({format_number(self.data.get_bail_cost())}) 납부 필요",
+                    state=tk.DISABLED, bg="#DC143C"
+                )
+            elif can_rebirth == "max_tier":
+                self.btn_rebirth.config(
+                    text="🔮 최고 단계 환생 완료 (전설의 집사)", state=tk.DISABLED, bg="#555555")
+            elif can_rebirth:
+                self.btn_rebirth.config(
+                    text=f"🔮 환생 가능! ({format_number(milestone['req_churu'])} 츄르 달성)", state=tk.NORMAL, bg="#8A2BE2"
+                )
+            else:
+                self.btn_rebirth.config(
+                    text=f"🔒 환생 잠김 ({format_number(milestone['req_churu'])} 츄르 필요)", state=tk.DISABLED, bg="#A9A9A9"
+                )
+
+        for idx, (key, cat) in enumerate(self.data.cats.items()):
+            if key not in self.shop_buttons:
+                continue
+            if is_hard and idx >= len(self.data.graduates):
+                rank_info = AGENT_RANKS[idx]
+                self.shop_buttons[key].config(
+                    text=f"🔒 [{rank_info['rank_name']} 공석]\n노말 모드 {rank_info['req_graduates']}회 졸업 시 요원 슬롯 해금!",
+                    fg="#888888", activeforeground="#888888", bg="#EAEAEA", state=tk.DISABLED
+                )
+                continue
+
+            cost_1 = format_number(cat["cost"])
+            cost_10 = format_number(cat.get("cost_ten", cat["cost"]))
+            mult, next_target = self.data.get_cat_milestone_info(cat["count"])
+            real_cps = self.data.get_cat_real_unit_cps(key)
+            target_txt = f"🎯{next_target}" if next_target else "👑MAX"
+            mult_txt = f" | 🔥x{mult}" if mult > 1 else ""
+
+            if is_hard:
+                deployed_ag = self.data.get_agent_by_id(
+                    self.data.deployed_slots.get(key))
+                short_rank = ["수습", "정예", "대장"][idx]
+                ag_label = deployed_ag["name"] if deployed_ag else "(요원 미배치)"
+                text_layout = (
+                    f"[{short_rank}] {ag_label} Lv.{cat['count']} [+{format_number(real_cps)}/초{mult_txt}]\n"
+                    f"{target_txt}Lv | 💰1Lv {cost_1} | 💰10Lv(우) {cost_10}"
+                )
+            else:
+                text_layout = (
+                    f"{cat['name']} ({cat['count']}마리) [+{format_number(real_cps)}/초{mult_txt}]\n"
+                    f"{target_txt}마리 | 💰1마리 {cost_1} | 💰10마리(우) {cost_10}"
+                )
+            fg_color = "#000000" if self.data.churu >= cat["cost"] else "#A0A0A0"
+            self.shop_buttons[key].config(
+                text=text_layout, fg=fg_color, activeforeground=fg_color, bg="#FFFFFF", state=tk.NORMAL
             )
 
-        for key, cat in self.data.cats.items():
-            if key in self.shop_buttons:
-                cost_1 = format_number(cat["cost"])
-                cost_10 = format_number(cat.get("cost_ten", cat["cost"]))
-                mult, next_target = self.data.get_cat_milestone_info(
-                    cat["count"])
-                real_cps_per_cat = self.data.get_cat_real_unit_cps(key)
+    def _apply_mode_theme(self, is_hard):
+        bg = "#1E222D" if is_hard else self.controller.bg_color
+        canvas_bg = "#141824" if is_hard else "#FFF8DC"
+        fg_main = "#F0F4F8" if is_hard else "#5C3317"
+        fg_sub = "#A0AEC0" if is_hard else "#8B4513"
 
-                if next_target:
-                    milestone_tag = f"🔥x{mult} | 🎯{next_target}마리" if mult > 1 else f"🎯{next_target}마리(x2)"
-                else:
-                    milestone_tag = f"👑MAX x{mult}"
+        if self.cget("bg") == bg:
+            return
 
-                text_layout = (
-                    f"{cat['name']} ({cat['count']}마리) [+{format_number(real_cps_per_cat)}/초 | {milestone_tag}]\n"
-                    f"💰1마리 {cost_1} 츄르 | 💰10마리(우클릭) {cost_10} 츄르"
-                )
-                fg_color = "#000000" if self.data.churu >= cat["cost"] else "#A0A0A0"
-                self.shop_buttons[key].config(
-                    text=text_layout, fg=fg_color, activeforeground=fg_color
-                )
+        self.configure(bg=bg)
+        self.cat_canvas.configure(bg=canvas_bg)
+        self.label_churu.configure(
+            bg=bg, fg="#FFD700" if is_hard else "#D2691E")
+        self.label_cps.configure(bg=bg, fg=fg_sub)
+        self.label_rebirth_info.configure(
+            bg=bg, fg="#63B3ED" if is_hard else "#9400D3")
+        self.label_leave_info.configure(
+            bg=bg, fg="#68D391" if is_hard else "#2E8B57")
+        self.label_tip.configure(bg=bg, fg="#FC8181" if is_hard else "#FF0000")
+
+        self.label_cat_name.master.configure(bg=bg)
+        self.sub_menu_frame.configure(bg=bg)
+        self.label_cat_name.configure(bg=bg, fg=fg_main)
+        self.btn_rebirth.master.configure(bg=bg)
+        for child in self.btn_rebirth.master.winfo_children():
+            if isinstance(child, tk.Frame):
+                child.configure(bg=bg)
+        for btn in self.shop_buttons.values():
+            btn.master.configure(bg=bg, fg="#FFD700" if is_hard else "#8B4513")

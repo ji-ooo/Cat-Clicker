@@ -35,7 +35,7 @@ STYLE_CATALOG = {
         "sleepy":  ("졸린눈", 250000, 0.03),
         "sparkle": ("초롱초롱", 1500000000, 0.13),
         "heart":   ("하트눈", -1, 0.15),
-        "dollar":  ("돈독눈", -1, 0.30),
+        "dollar":  ("돈독눈", -1, 0.15),
     },
     "hat": {
         "none":       ("없음", 0, 0.0),
@@ -85,7 +85,7 @@ STYLE_CATALOG = {
         "sweat":      ("식은땀", 400000, 0.03),
         "star":       ("별 스티커", 60000000, 0.08),
         "paw":        ("젤리 발도장", -1, 0.05),
-        "darkcircle": ("다크서클", -1, 0.10),
+        "darkcircle": ("다크서클", -1, 0.30),
     },
 }
 
@@ -105,7 +105,7 @@ ACHIEVEMENTS = [
      "stat": "gacha_allin_jackpot", "goal": 1, "reward": ("eye_shape", "dollar")},
     {"id": "gacha_lose5", "category": "가챠", "name": "꽝의 신",
      "desc": "가챠 5연속 실패(0.25배) 달성",
-     "stat": "gacha_lose_streak_max", "goal": 5, "reward": ("sticker", "darkcircle")},
+     "stat": "gacha_lose_streak", "goal": 5, "reward": ("sticker", "darkcircle")},
     {"id": "gacha_debt", "category": "가챠", "name": "개미지옥", "secret": True,
      "desc": "가챠로 잃은 츄르 누적 500B",
      "stat": "gacha_total_lost", "goal": 500_000_000_000, "reward": ("neck", "iou")},
@@ -141,9 +141,9 @@ ACHIEVEMENTS = [
     {"id": "cat_black_100", "category": "고양이 군단", "name": "네로 군단",
      "desc": "까만 뚱냥이 100마리 보유",
      "stat": "cat_black_count", "goal": 100, "reward": ("stat_bonus", "prod", 0.15, "전체 생산력 +15%")},
-    {"id": "cat_total_500", "category": "고양이 군단", "name": "고양이 왕국 건국",
-     "desc": "모든 고양이 총합 500마리 보유",
-     "stat": "cat_total_count", "goal": 500, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+    {"id": "cat_total_444", "category": "고양이 군단", "name": "불길한 고양이 군단 444",
+     "desc": "모든 고양이 총합 444마리 보유 – 왠지 불길하지만 압도적이다냥!",
+     "stat": "cat_total_count", "goal": 444, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
 
     {"id": "upg_click_50", "category": "업그레이드", "name": "강철 손목",
      "desc": "장갑 + 마사지기 업그레이드 합산 50Lv 달성",
@@ -159,8 +159,8 @@ ACHIEVEMENTS = [
      "desc": "저주 페널티 후 보석금 납부 1회 달성",
      "stat": "bail_paid_count", "goal": 1, "reward": ("stat_bonus", "gacha", 0.10, "가챠 당첨 배당 +10%")},
     {"id": "gacha_bankrupt_1", "category": "가챠", "name": "밑바닥의 깨달음", "secret": True,
-     "desc": "가챠 페널티로 전 재산 파산 1회 경험",
-     "stat": "bankrupt_count", "goal": 1, "reward": ("stat_bonus", "gacha", 0.15, "가챠 당첨 배당 +15%")},
+     "desc": "보유 츄르 100% 올인 베팅으로 실패(0.25배) 경험",
+     "stat": "allin_lose_count", "goal": 1, "reward": ("stat_bonus", "gacha", 0.20, "가챠 당첨 배당 +20%")},
     {"id": "gacha_demoted_1", "category": "가챠", "name": "욕심은 금물이다냥", "secret": True,
      "desc": "저주 상태에서 고액 베팅 페널티로 환생 1단계 영구 강등 경험",
      "stat": "demoted_count", "goal": 1, "reward": ("stat_bonus", "prod", 0.50, "전체 생산력 +50%")},
@@ -181,9 +181,80 @@ ACHIEVEMENTS = [
     {"id": "attend_30", "category": "출석", "name": "이 구역의 지박령", "secret": True,
      "desc": "연속 30일 출석 달성",
      "stat": "attendance_streak", "goal": 30, "reward": ("stat_bonus", "prod", 0.30, "전체 생산력 +30%")},
-    {"id": "leave_used_1", "category": "출석", "name": "합법적 땡땡이", "secret": True,
-     "desc": "연차 휴가권을 사용해 연속 출석 방어하기",
+    {"id": "leave_used_1", "category": "출석", "name": "철벽 방어", "secret": True,
+     "desc": "출석 보호권을 사용해 연속 출석 방어하기",
      "stat": "leave_used_count", "goal": 1, "reward": ("stat_bonus", "prod", 0.05, "전체 생산력 +5%")},
+
+    # --- 시즌 2: 자물쇠/금고 업적 (5종) ---
+    {"id": "vault_crack_1", "category": "자물쇠/금고", "name": "다이얼의 감각",
+     "desc": "실전 간식함 자물쇠 또는 비밀 금고 1회 해제",
+     "stat": "vault_cracked", "goal": 1, "reward": ("stat_bonus", "click", 0.15, "클릭 파워 +15%")},
+    {"id": "vault_genius_1", "category": "자물쇠/금고", "name": "직감의 달인", "secret": True,
+     "desc": "2턴 이내 조기 해제(직감/천재 보너스) 1회 달성",
+     "stat": "vault_genius", "goal": 1, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+    {"id": "vault_crack_10", "category": "자물쇠/금고", "name": "열쇠가 왜 필요해?",
+     "desc": "실전 간식함 자물쇠 또는 비밀 금고 누적 10회 해제",
+     "stat": "vault_cracked", "goal": 10, "reward": ("stat_bonus", "gacha", 0.15, "가챠 당첨 배당 +15%")},
+    {"id": "vault_core_noskill", "category": "자물쇠/금고", "name": "금고털이 마스터", "secret": True,
+     "desc": "요원 스킬 사용 없이 중앙은행 코어 금고(5자리) 해독",
+     "stat": "core_no_skill_cracked", "goal": 1, "reward": ("stat_bonus", "prod", 0.30, "전체 생산력 +30%")},
+    {"id": "vault_fail_10", "category": "자물쇠/금고", "name": "동네 바보 고양이", "secret": True,
+     "desc": "자물쇠/금고 추리 누적 10회 실패",
+     "stat": "vault_failed", "goal": 10, "reward": ("stat_bonus", "click", 0.15, "클릭 파워 +15%")},
+
+    # --- 시즌 2: 비밀 아지트 업적 (7종) ---
+    {"id": "agit_enter_1", "category": "비밀 아지트", "name": "비밀 기지 입성", "secret": True,
+     "desc": "첫 졸업 달성 및 말랑 비밀 아지트 개방",
+     "stat": "graduate_count", "goal": 1, "reward": ("stat_bonus", "prod", 0.15, "전체 생산력 +15%")},
+    {"id": "agit_grad_3", "category": "비밀 아지트", "name": "정예 요원단 완성", "secret": True,
+     "desc": "졸업 요원 3명 달성 (현장 3슬롯 완편)",
+     "stat": "graduate_count", "goal": 3, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+    {"id": "agit_mission_15", "category": "비밀 아지트", "name": "베테랑 작전 국장",
+     "desc": "비밀 작전 파견 누적 15회 완료",
+     "stat": "missions_completed", "goal": 15, "reward": ("stat_bonus", "offline", 0.15, "오프라인 효율 +15%")},
+    {"id": "agit_rainbow_1", "category": "비밀 아지트", "name": "무지개 특공대",
+     "desc": "서로 다른 털색 3인 소대(무지개 위장조)로 작전 1회 완료",
+     "stat": "rainbow_squad_done", "goal": 1, "reward": ("stat_bonus", "prod", 0.15, "전체 생산력 +15%")},
+    {"id": "agit_churu_10t", "category": "비밀 아지트", "name": "억만장자 아지트", "secret": True,
+     "desc": "비밀 아지트(하드 모드) 누적 생산량 10T 달성",
+     "stat": "hard_total_churu", "goal": 10_000_000_000_000, "reward": ("stat_bonus", "prod", 0.35, "전체 생산력 +35%")},
+    {"id": "agit_switch_30", "category": "비밀 아지트", "name": "집사와 요원의 이중생활", "secret": True,
+     "desc": "집(노말) ↔ 비밀 아지트(하드) 모드 전환 누적 30회",
+     "stat": "mode_switch_count", "goal": 30, "reward": ("stat_bonus", "prod", 0.15, "전체 생산력 +15%")},
+
+    # --- 시즌 2: 유물/스킬 업적 (6종) ---
+    {"id": "sp_first", "category": "유물/스킬", "name": "잠재력 개화",
+     "desc": "공용 스킬 포인트 첫 획득",
+     "stat": "total_sp_earned", "goal": 1, "reward": ("stat_bonus", "prod", 0.10, "전체 생산력 +10%")},
+    {"id": "crate_appraise_10", "category": "유물/스킬", "name": "위험한 감정사",
+     "desc": "밀수 상자 감정 누적 10회 정산 완료",
+     "stat": "crate_appraised", "goal": 10, "reward": ("stat_bonus", "stealth", 0.15, "스텔스 효율 +15%")},
+    {"id": "relic_collect_4", "category": "유물/스킬", "name": "고대 유물 수집가",
+     "desc": "서로 다른 비밀 유물 4종 이상 발견",
+     "stat": "relics_discovered", "goal": 4, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+    {"id": "relic_collect_8", "category": "유물/스킬", "name": "고대 유물의 주인", "secret": True,
+     "desc": "비밀 유물 8종 전종 수집 완료",
+     "stat": "relics_discovered", "goal": 8, "reward": ("stat_bonus", "prod", 0.40, "전체 생산력 +40%")},
+    {"id": "relic_max_1", "category": "유물/스킬", "name": "연금술사의 손길", "secret": True,
+     "desc": "아무 비밀 유물이나 최고 레벨(Lv.5) 달성",
+     "stat": "relic_max_lv", "goal": 1, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+
+    # --- 시즌 2: 기존 카테고리 보강 (3종) ---
+    {"id": "boutique_40", "category": "수집", "name": "풀세트 컬렉터", "secret": True,
+     "desc": "부티크 유료/히든 꾸미기 아이템 누적 40종 수집",
+     "stat": "boutique_bought", "goal": 40, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
+    {"id": "upg_catnip_20", "category": "업그레이드", "name": "전설의 캣닙 농장주",
+     "desc": "최고급 캣닙 재배단지 20Lv 달성",
+     "stat": "catnip_level", "goal": 20, "reward": ("stat_bonus", "prod", 0.20, "전체 생산력 +20%")},
+    {"id": "cat_renamed_10", "category": "생활", "name": "고양이한테 개명이라니 멍!", "secret": True,
+     "desc": "고양이 이름을 10번 변경하기",
+     "stat": "renamed_count", "goal": 10, "reward": ("stat_bonus", "prod", 0.10, "전체 생산력 +10%")},
+    {"id": "stealth_type_3k", "category": "스텔스", "name": "오늘도 열일 중입니다",
+     "desc": "메모장 위장 화면에서 키보드 누적 3,000타 입력",
+     "stat": "stealth_typing_count", "goal": 3000, "reward": ("stat_bonus", "stealth", 0.15, "스텔스 효율 +15%")},
+    {"id": "stealth_type_10k", "category": "스텔스", "name": "급격히 빨라진 타자소리의 진실", "secret": True,
+     "desc": "메모장 위장 화면에서 키보드 누적 10,000타 입력",
+     "stat": "stealth_typing_count", "goal": 10000, "reward": ("stat_bonus", "prod", 0.25, "전체 생산력 +25%")},
 ]
 
 HIDDEN_ITEMS = {ach["reward"]
@@ -221,7 +292,7 @@ REBIRTH_MILESTONES = [
 INITIAL_CATS = {
     "cheese": {"name": "치즈 아깽이 🧀", "base_cost": 15, "cps": 1, "cost_multiplier": 1.12},
     "samsek": {"name": "삼색이 고양이 🐾", "base_cost": 100, "cps": 8, "cost_multiplier": 1.20},
-    "black": {"name": "까만 뚱냥이 🖤", "base_cost": 500, "cps": 50, "cost_multiplier": 1.28},
+    "black": {"name": "까만 뚱냥이 🖤", "base_cost": 500, "cps": 50, "cost_multiplier": 1.27},
 }
 
 INITIAL_UPGRADES = {
@@ -249,7 +320,7 @@ INITIAL_UPGRADES = {
         "name": "최고급 캣닙 재배단지 🌿", "base_cost": 50000,
         "cps_multiplier_add": 0.05, "cost_multiplier": 2.2, "max_level": None,
         "keep_on_rebirth": True,
-        "hint": "CPS +5% (5Lv마다 +20%, 영구 유지)"
+        "hint": "CPS +5% (5Lv마다 +25%, 영구 유지)"
     },
 }
 
@@ -296,7 +367,7 @@ WEEKDAY_LEAVE_STEP = 3
 
 DAILY_CHURU_MINUTES = [(50, 3), (85, 5), (100, 10)]
 SPECIAL_TICKET_CHANCE = 0.10
-BONUS_GACHA_RATIO = 0.20
+BONUS_GACHA_MINUTES = 10
 
 
 def format_achievement_reward(ach, short=False):
@@ -312,3 +383,144 @@ def format_achievement_reward(ach, short=False):
         bonus_pct = int(round(item_bonus * 100))
         return f"히든 치장 [{slot_kor}] {item_name} (생산력 +{bonus_pct}%)"
     return "히든 파츠" if short else "히든 꾸미기 파츠"
+
+# --- 시즌 2: 공용 환생 스킬 트리 ---
+
+
+FIRST_GRADUATE_SP_REWARD = 3
+
+# 구조: 계열키 -> 계열명, 설명, 스킬 목록(티어 1 -> 4 선행 조건 연결)
+REBIRTH_SKILL_TREE = {
+    "stealth": {
+        "title": "💼 잠입 / 방치",
+        "desc": "스텔스·트레이·비활성 백그라운드 자동 생산 극대화",
+        "skills": [
+            {
+                "id": "st_dual_sync",
+                "name": "이중 작전 지휘",
+                "max_lv": 5,
+                "cost": 1,
+                "req": None,
+                "per_lv": 0.10,
+                "desc": "비활성 모드 백그라운드 효율 +10%/Lv (기본 50% → 최대 100%)",
+            },
+            {
+                "id": "st_stealth_cap",
+                "name": "초월 위장술",
+                "max_lv": 5,
+                "cost": 1,
+                "req": ("st_dual_sync", 2),
+                "per_lv": 0.05,
+                "desc": "스텔스 효율 +5%/Lv (기본 100% 한도 돌파 가능)",
+            },
+            {
+                "id": "st_tray_cap",
+                "name": "무인 자동화 공장",
+                "max_lv": 5,
+                "cost": 2,
+                "req": ("st_stealth_cap", 2),
+                "per_lv": 0.05,
+                "desc": "트레이 숨김 효율 +5%/Lv (기본 100% 한도 돌파 가능)",
+            },
+            {
+                "id": "st_overdrive",
+                "name": "그림자 배당금",
+                "max_lv": 5,
+                "cost": 3,
+                "req": ("st_tray_cap", 2),
+                "per_lv": 0.15,
+                "desc": "노말·하드 전체 초당 생산량(CPS) +15%/Lv",
+            },
+        ],
+    },
+    "active": {
+        "title": "👆 쓰다듬기 / 액티브",
+        "desc": "직접 클릭 파워·크리티컬 및 영입 비용 절감",
+        "skills": [
+            {
+                "id": "ac_power",
+                "name": "황금 젤리 손길",
+                "max_lv": 5,
+                "cost": 1,
+                "req": None,
+                "per_lv": 0.20,
+                "desc": "최종 클릭 파워 +20%/Lv",
+            },
+            {
+                "id": "ac_discount",
+                "name": "단골 집사 협상",
+                "max_lv": 5,
+                "cost": 1,
+                "req": ("ac_power", 2),
+                "per_lv": 0.04,
+                "desc": "고양이 및 아지트 요원 영입 비용 -4%/Lv (최대 -20%)",
+            },
+            {
+                "id": "ac_cps_link",
+                "name": "박자 맞추기",
+                "max_lv": 5,
+                "cost": 2,
+                "req": ("ac_discount", 2),
+                "per_lv": 0.02,
+                "desc": "쓰다듬을 때마다 현재 CPS의 2%/Lv 만큼 추가 츄르 획득",
+            },
+            {
+                "id": "ac_crit",
+                "name": "초집중 궁극의 쓰다듬기",
+                "max_lv": 5,
+                "cost": 3,
+                "req": ("ac_cps_link", 2),
+                "per_lv": 0.03,
+                "desc": "클릭 시 3%/Lv 확률로 5배 크리티컬 츄르 획득",
+            },
+        ],
+    },
+    "gacha": {
+        "title": "🎰 가챠 / 보급",
+        "desc": "룰렛 배당·위험 완화 및 출석·오프라인 보급 강화",
+        "skills": [
+            {
+                "id": "ga_payout",
+                "name": "황금 룰렛 개조",
+                "max_lv": 5,
+                "cost": 1,
+                "req": None,
+                "per_lv": 0.08,
+                "desc": "가챠 대박(3배)·성공(1.5배) 배당률 +8%p/Lv",
+            },
+            {
+                "id": "ga_shield",
+                "name": "리스크 헷징",
+                "max_lv": 5,
+                "cost": 1,
+                "req": ("ga_payout", 2),
+                "per_lv": 0.15,
+                "desc": "고액 베팅 시 극악 페널티 발동 확률 15%/Lv 감소 (최대 -75%)",
+            },
+            {
+                "id": "ga_offline_cap",
+                "name": "대형 츄르 창고",
+                "max_lv": 4,
+                "cost": 2,
+                "req": ("ga_shield", 2),
+                "per_lv": 1.0,
+                "desc": "부재중 오프라인 보상 최대 누적 시간 +1시간/Lv (8h → 12h)",
+            },
+            {
+                "id": "ga_daily_boost",
+                "name": "VIP 보급 계약",
+                "max_lv": 5,
+                "cost": 3,
+                "req": ("ga_offline_cap", 2),
+                "per_lv": 0.20,
+                "desc": "일일 출석 간식비 보상 +20%/Lv",
+            },
+        ],
+    },
+}
+
+SKILL_NODE_MAP = {
+    sk["id"]: sk
+    for branch in REBIRTH_SKILL_TREE.values()
+    for sk in branch["skills"]
+}
