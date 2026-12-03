@@ -398,8 +398,7 @@ class CatCanvas(tk.Canvas):
             return
         out = fur["out"]
         if m == "buck":
-            # ω 양쪽 아래로 삐죽 나온 앞니 두 개 (ω 가운데 선이 이빨 사이 선으로 이어짐)
-            self._blit(["OWWOOWWO", "OWWOOWWO", ".OO..OO."], ox + 14, oy + 19,
+            self._blit(["OOOOO", "OWOWO", "OWOWO", "OOOOO"], ox + 16, oy + 18,
                        {"O": out, "W": "#FFFFFF"})
         elif m == "fish":
             self._blit(["..OOOOOO......OO.", ".OFFFFFFOO...OFFO", "OFXFFFFFGOOOOFFFO",
