@@ -32,6 +32,12 @@ FUR_AGENT_SPECIALTIES = {
     "gold":   (0.20, "🔮 신비", "전설의 황금 지휘 (+20%)"),
 }
 
+SET_AGENT_FUR_MAP = {
+    "chiikawa": "white",   # 🔮 신비 (+13%)
+    "hachiware": "blue",   # 🔑 첩보 (+14%)
+    "usagi": "gold",       # 🔮 신비 (+20%)
+}
+
 PATTERN_TIME_BONUS = {
     "none":   (0.00, "없음", "기본 기동"),
     "tabby":  (0.10, "야외", "숲/골목 위장 (-10%)"),
@@ -87,7 +93,8 @@ APPRAISAL_SUCCESS_RATES = [0.75, 0.60, 0.45, 0.30]
 
 
 def evaluate_agent_traits(style_dict):
-    fur = style_dict.get("fur", "cheese")
+    active_set = style_dict.get("set", "none")
+    fur = SET_AGENT_FUR_MAP.get(active_set, style_dict.get("fur", "cheese"))
     pattern = style_dict.get("pattern", "none")
     hat = style_dict.get("hat", "none")
 

@@ -34,10 +34,11 @@ class CustomizeScreen(tk.Frame):
     """고양이 부티크 피팅룸 메인 스크린"""
 
     CATEGORIES = [
-        ("털색", "fur"), ("무늬", "pattern"), ("눈색", "eye"),
+        ("세트", "set"), ("털색", "fur"), ("무늬", "pattern"), ("눈색", "eye"),
         ("눈모양", "eye_shape"), ("모자", "hat"), ("안경", "eyewear"),
         ("목장식", "neck"), ("입", "mouth"), ("스티커", "sticker"),
     ]
+    LOCKED_ON_SET = {"fur", "pattern", "eye", "eye_shape"}
 
     # ------------------------------------------
     # 1. 초기화 & 영역별 위젯 배치 (상단 -> 하단)
@@ -48,7 +49,8 @@ class CustomizeScreen(tk.Frame):
         self.data = controller.data
 
         self._preview_style = dict(self.data.cat_style)
-        self._selected_tab = "fur"
+        self._preview_style.setdefault("set", "none")
+        self._selected_tab = "set"
         self._tab_btns = {}
         self._item_btns = {}
         self._from_graduate = False
@@ -106,17 +108,19 @@ class CustomizeScreen(tk.Frame):
 
         self._grid_container = tk.Frame(self._items_box, bg="#FFF8DC")
         self._grid_container.pack(fill=tk.BOTH, expand=True)
+
         # --- [영역 4] 하단 볼터치 토글 · 초기화 · 장착 확정 & 메인 복귀 ---
         util_frame = tk.Frame(self, bg="#FFF8DC")
         util_frame.pack(fill=tk.X, padx=14, pady=(3, 2))
 
         self._blush_var = tk.BooleanVar(
             value=self._preview_style.get("blush", True))
-        tk.Checkbutton(
+        self._chk_blush = tk.Checkbutton(
             util_frame, text="😊 발그레 볼터치 적용 (무료)", variable=self._blush_var,
             font=("Malgun Gothic", 8, "bold"), bg="#FFF8DC", fg="#5C3317",
             activebackground="#FFF8DC", cursor="hand2", command=self._on_blush_toggle
-        ).pack(side=tk.LEFT)
+        )
+        self._chk_blush.pack(side=tk.LEFT)
 
         tk.Button(
             util_frame, text="↺ 원래대로", font=("Malgun Gothic", 8),
@@ -140,16 +144,19 @@ class CustomizeScreen(tk.Frame):
             command=self._on_back_click
         )
         self._btn_back.pack(side=tk.RIGHT)
-
     # ------------------------------------------
     # 2. 탭 · 파츠 그리드 제어 & 프리뷰 조작
     # ------------------------------------------
+
     def reset_to_current(self):
         self._preview_style = dict(self.data.cat_style)
+        self._preview_style.setdefault("set", "none")
         self._blush_var.set(self._preview_style.get("blush", True))
         self._preview_canvas.customize(**self._preview_style)
 
     def _select_tab(self, cat_key):
+        if self._preview_style.get("set", "none") != "none" and cat_key in self.LOCKED_ON_SET:
+            return
         if self._selected_tab == cat_key:
             return
         self._selected_tab = cat_key
@@ -184,11 +191,19 @@ class CustomizeScreen(tk.Frame):
             self._grid_container.rowconfigure(r, weight=1, uniform="item_row")
 
     def _on_select(self, category, item_key):
+        if self._preview_style.get("set", "none") != "none" and category in self.LOCKED_ON_SET:
+            return
         self._preview_style[category] = item_key
+        if category == "set" and item_key != "none" and self._selected_tab in self.LOCKED_ON_SET:
+            self._selected_tab = "set"
+            self._rebuild_item_grid()
         self._preview_canvas.customize(**self._preview_style)
         self.update_ui()
 
     def _on_blush_toggle(self):
+        if self._preview_style.get("set", "none") != "none":
+            self._blush_var.set(self._preview_style.get("blush", True))
+            return
         val = self._blush_var.get()
         self._preview_style["blush"] = val
         self._preview_canvas.customize(**self._preview_style)
@@ -216,6 +231,21 @@ class CustomizeScreen(tk.Frame):
         self._from_graduate = bool(is_graduate)
 
     def update_ui(self):
+        is_set_active = (self._preview_style.get("set", "none") != "none")
+        for cat_key, btn in self._tab_btns.items():
+            if is_set_active and cat_key in self.LOCKED_ON_SET:
+                btn.config(state=tk.DISABLED, bg="#E0E0E0",
+                           fg="#999999", relief=tk.GROOVE)
+            elif cat_key == self._selected_tab:
+                btn.config(state=tk.NORMAL, bg="#FFB6C1",
+                           fg="#8B0000", relief=tk.SUNKEN)
+            else:
+                btn.config(state=tk.NORMAL, bg="#FFE4C4",
+                           fg="#5C3317", relief=tk.GROOVE)
+
+        self._chk_blush.config(
+            state=tk.DISABLED if is_set_active else tk.NORMAL)
+
         is_hard_agent = (
             self.data.active_mode == "hard" and self.data.get_hard_leader() is not None
         )

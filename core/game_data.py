@@ -76,6 +76,7 @@ class ModeState:
     def reset(self):
         self.cat_name = "밤티냥이" if self.mode_name == "normal" else "아지트 요원"
         self.cat_style = {
+            "set": "none",
             "fur": "cheese", "pattern": "none", "eye": "brown",
             "eye_shape": "normal", "blush": True, "hat": "none",
             "eyewear": "none", "neck": "none", "mouth": "none", "sticker": "none",
@@ -96,6 +97,7 @@ class ModeState:
             key: {**cfg, "level": 0, "cost": cfg["base_cost"]}
             for key, cfg in INITIAL_UPGRADES.items()
         }
+
 # ==========================================
 # 2. 메인 게임 데이터 & 활성 모드 투명 위임
 # ==========================================
