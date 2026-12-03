@@ -398,11 +398,12 @@ class CatCanvas(tk.Canvas):
             self._blit([".OO.", "OPPO", "OPMO", ".OO."], ox + 16, oy + 17,
                        {"O": "#9E1946", "P": "#FF8FA3", "M": "#D6336C"})
         elif m == "buck":
-            self._blit(["OOOOO", "OWOWO", "OWOWO", "OOOOO"], ox + 16, oy + 18,
+            # ω 양쪽 아래로 삐죽 나온 앞니 두 개 (ω 가운데 선이 이빨 사이 선으로 이어짐)
+            self._blit(["OWWOOWWO", "OWWOOWWO", ".OO..OO."], ox + 14, oy + 19,
                        {"O": out, "W": "#FFFFFF"})
         elif m == "fish":
             self._blit(["..OOOOOO......OO.", ".OFFFFFFOO...OFFO", "OFXFFFFFGOOOOFFFO",
-                        ".OFFFFFFOO...OFFO", "..OOOOOO......OO."], ox + 18, oy + 17,
+                        ".OFFFFFFOO...OFFO", "..OOOOOO......OO."], ox + 12, oy + 18,
                        {"O": "#2B5876", "F": "#90CAF9", "G": "#64B5F6", "X": "#111111"})
         elif m == "churu":
             self._blit(["..OOOOOOOOOOO.O", "DDFFFPPPPFFFFOO",
@@ -410,8 +411,9 @@ class CatCanvas(tk.Canvas):
                        {"O": "#6A5ACD", "F": "#FFFFFF", "P": "#B39DDB", "D": "#E8A87C"})
             self._px(ox + 17, oy + 23, "#E8A87C")  # 입가에 맺힌 츄르 한 방울
         elif m == "mustache":
-            self._blit(["..OOO...OOO..", ".OOOOO.OOOOO.",
-                       "OO...OOO...OO"], ox + 12, oy + 16, {"O": out})
+            # 코 바로 아래, 얼굴 중앙에 맞춘 콧수염 (아래로 ω 입이 살짝 보임)
+            self._blit(["...OOO..OOO...", ".OOOOOOOOOOOO.",
+                       "OO..........OO"], ox + 11, oy + 17, {"O": out})
 
     def _draw_sticker(self, ox, oy):
         st = self.style["sticker"]
@@ -419,7 +421,7 @@ class CatCanvas(tk.Canvas):
             self._blit(["OOOOOO", "OFCCFO", "OFCCFO", "OOOOOO"], ox + 4, oy + 18,
                        {"O": "#B07D4F", "F": "#F3C99B", "C": "#E0A978"})
         elif st == "sweat":
-            self._blit(["..O..", ".OWO.", "OWFFO", "OFFFO", ".OOO."], ox + 36, oy + 7,
+            self._blit(["..O..", ".OWO.", "OWFFO", "OFFFO", ".OOO."], ox + 29, oy + 5,
                        {"O": "#2B7BBA", "F": "#90E0EF", "W": "#FFFFFF"})
         elif st == "star":
             self._blit(["...O...", "..OYO..", "OOYYYOO", ".OYYYO.", ".OY.YO.", "O.....O"], ox + 5, oy + 17,
