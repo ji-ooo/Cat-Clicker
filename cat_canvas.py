@@ -393,11 +393,11 @@ class CatCanvas(tk.Canvas):
     def _draw_mouth_item(self, fur, ox, oy):
         m = self.style["mouth"]
         active_set = self.style.get("set", "none")
-        out = SET_PALETTE["O"] if active_set != "none" else fur["out"]
-        if m == "tongue" and active_set != "none":
-            self._blit([".OO.", "OPPO", "OPMO", ".OO."], ox + 16, oy + 17,
-                       {"O": "#9E1946", "P": "#FF8FA3", "M": "#D6336C"})
-        elif m == "buck":
+        # 세트 장착 중에는 모자·안경·스티커·목장식만 보이고 입 아이템은 숨김
+        if active_set != "none":
+            return
+        out = fur["out"]
+        if m == "buck":
             # ω 양쪽 아래로 삐죽 나온 앞니 두 개 (ω 가운데 선이 이빨 사이 선으로 이어짐)
             self._blit(["OWWOOWWO", "OWWOOWWO", ".OO..OO."], ox + 14, oy + 19,
                        {"O": out, "W": "#FFFFFF"})
