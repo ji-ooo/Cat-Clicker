@@ -6,6 +6,7 @@ from tkinter import messagebox, simpledialog
 from cat_canvas import CatCanvas
 from config import (
     ACHIEVEMENTS,
+    HIDDEN_ITEM_ACHIEVEMENTS,
     REBIRTH_SKILL_TREE,
     SKILL_NODE_MAP,
     STYLE_CATALOG,
@@ -227,6 +228,52 @@ class CustomizeScreen(tk.Frame):
     # ------------------------------------------
     # 3. UI 실시간 갱신
     # ------------------------------------------
+    def _refresh_item_buttons(self):
+        """파츠 버튼마다 장착중 / 보유 / 미보유(가격) / 업적 잠김 상태를 색과 표시로 구분한다."""
+        def fmt_pct(b):
+            val = round(b * 100, 1)
+            return f"{int(val)}%" if val.is_integer() else f"{val}%"
+
+        for (cat_key, item_key), (btn, base_label) in self._item_btns.items():
+            price, bonus = self.data.get_style_info(cat_key, item_key)
+            owned = (price == 0) or item_key in self.data.unlocked_styles.get(cat_key, [])
+            equipped = self.data.cat_style.get(cat_key, "none") == item_key
+            previewing = self._preview_style.get(cat_key, "none") == item_key
+            hidden_item = (price < 0)
+            bonus_tag = f" +{fmt_pct(bonus)}" if bonus > 0 else ""
+            relief = tk.SUNKEN if previewing else tk.RAISED
+
+            if equipped:
+                # 장착중: 진한 분홍 + 굵게
+                text, bg, fg = f"✔ {base_label}\n장착중{bonus_tag}", "#FF8FAB", "#7A0019"
+                font = ("Malgun Gothic", 8, "bold")
+            elif owned:
+                # 보유: 초록
+                mark = "👀 " if previewing else ""
+                text = f"{mark}{base_label}\n보유{bonus_tag}"
+                bg, fg = ("#A5D6A7" if previewing else "#E8F5E9"), "#1B5E20"
+                font = ("Malgun Gothic", 8, "bold")
+            elif hidden_item:
+                # 업적 잠김: 회색 + 자물쇠 (비밀 업적이면 이름 숨김)
+                ach = HIDDEN_ITEM_ACHIEVEMENTS.get((cat_key, item_key), {})
+                name = "???" if ach.get("secret") else base_label
+                mark = "👀 " if previewing else "🔒 "
+                text, bg, fg = f"{mark}{name}\n업적 해금{bonus_tag}", "#D9D9D9", "#666666"
+                font = ("Malgun Gothic", 8)
+            else:
+                # 미보유: 가격 표시, 살 수 있으면 노랑 / 부족하면 연회색
+                can_afford = self.data.churu >= price
+                mark = "👀 " if previewing else "💰 "
+                text = f"{mark}{base_label}\n{format_number(price)}{bonus_tag}"
+                if previewing:
+                    bg, fg = "#FFE58F", "#7A4A00"
+                else:
+                    bg, fg = ("#FFF8C5", "#7A4A00") if can_afford else ("#F2F2F2", "#9E9E9E")
+                font = ("Malgun Gothic", 8, "bold" if previewing else "normal")
+
+            btn.config(text=text, bg=bg, fg=fg, activebackground=bg,
+                       activeforeground=fg, font=font, relief=relief)
+
     def set_graduate_mode(self, is_graduate=False):
         self._from_graduate = bool(is_graduate)
 
@@ -245,6 +292,8 @@ class CustomizeScreen(tk.Frame):
 
         self._chk_blush.config(
             state=tk.DISABLED if is_set_active else tk.NORMAL)
+
+        self._refresh_item_buttons()
 
         is_hard_agent = (
             self.data.active_mode == "hard" and self.data.get_hard_leader() is not None
