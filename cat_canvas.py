@@ -234,7 +234,7 @@ class CatCanvas(tk.Canvas):
         self.delete(tk.ALL)
         active_set = self.style.get("set", "none")
         fur = FURS[self.style["fur"]]
-        ox, oy = 19, 8
+        ox, oy = 19, 12
         out = SET_PALETTE["O"] if active_set != "none" else fur["out"]
 
         # 1. 본체 & 무늬 & 수염
@@ -243,7 +243,7 @@ class CatCanvas(tk.Canvas):
         elif active_set == "hachiware":
             self._blit(HACHIWARE_BASE, ox, oy, SET_PALETTE)
         elif active_set == "usagi":
-            self._blit(USAGI_BASE, ox, oy - 6, SET_PALETTE)
+            self._blit(USAGI_BASE, ox, oy - 5, SET_PALETTE)
         else:
             self._blit(BASE_CAT, ox, oy, {
                 "O": out, "F": fur["fill"],
