@@ -760,9 +760,6 @@ class GameData:
     def get_agent_by_id(self, agent_id):
         return next((ag for ag in self.graduates if ag.get("id") == agent_id), None) if agent_id else None
 
-    def get_agent_by_id(self, agent_id):
-        return next((ag for ag in self.graduates if ag.get("id") == agent_id), None) if agent_id else None
-
     def get_hard_leader(self):
         if not self.graduates:
             self.hard_leader_id = None
@@ -1180,18 +1177,6 @@ class GameData:
             sess["unlocked_clues"] += 1
         self.save_game()
         return {"status": "continue", "sync": charkak, "exist": dalgrak}
-
-    def use_vault_skill(self, agent_id):
-        sess = self.vault_session
-        if not sess or agent_id not in sess.get("support_ids", []):
-            return {"status": "invalid"}
-        ag = self.get_agent_by_id(agent_id)
-        if not ag:
-            return {"status": "not_found"}
-        res = execute_agent_hack_skill(sess, ag)
-        if res.get("status") == "ok":
-            self.save_game()
-        return res
 
     def use_vault_skill(self, agent_id):
         sess = self.vault_session
