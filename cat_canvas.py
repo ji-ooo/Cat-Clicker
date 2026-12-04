@@ -208,15 +208,27 @@ class CatCanvas(tk.Canvas):
                               fill=color, outline="")
 
     def _rect(self, x0, y0, x1, y1, color):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self._px(x, y, color)
+        # 도트 하나씩 대신 사각형 하나로 그림 (결과는 같고 캔버스 아이템 수가 크게 줄어듦)
+        if x1 < x0 or y1 < y0:
+            return
+        s = self.PX
+        self.create_rectangle(x0 * s, y0 * s, (x1 + 1) * s, (y1 + 1) * s,
+                              fill=color, outline="")
 
     def _blit(self, sprite, ox, oy, pal):
+        # 한 줄 안에서 같은 색이 이어지는 도트는 가로 사각형 하나로 합쳐서 그림
         for r, row in enumerate(sprite):
-            for c, ch in enumerate(row):
-                if ch in pal:
-                    self._px(ox + c, oy + r, pal[ch])
+            c, n = 0, len(row)
+            while c < n:
+                color = pal.get(row[c])
+                if color is None:
+                    c += 1
+                    continue
+                end = c
+                while end + 1 < n and pal.get(row[end + 1]) == color:
+                    end += 1
+                self._rect(ox + c, oy + r, ox + end, oy + r, color)
+                c = end + 1
 
     def draw_ugly_cat(self):
         self.delete(tk.ALL)

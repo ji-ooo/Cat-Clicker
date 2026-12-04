@@ -199,12 +199,18 @@ class MainGameScreen(tk.Frame):
     # ==========================================
     # 3. UI 실시간 갱신 & 모드 테마 동기화
     # ==========================================
+    def _cfg(self, widget, **kw):
+        """값이 실제로 바뀐 옵션만 위젯에 설정한다 (매 틱 같은 값을 다시 넣지 않도록)."""
+        changed = {k: v for k, v in kw.items() if str(widget.cget(k)) != str(v)}
+        if changed:
+            widget.config(**changed)
+
     def update_ui(self):
         is_hard = (self.data.active_mode == "hard")
         self._apply_mode_theme(is_hard)
 
         if len(self.data.graduates) > 0:
-            self.btn_switch_mode.config(
+            self._cfg(self.btn_switch_mode,
                 text="🏠 집(노말 모드)으로 돌아가기" if is_hard else "🌙 말랑 비밀 아지트로 이동",
                 bg="#4A5568" if is_hard else "#2F4F4F",
                 fg="#FFFFFF" if is_hard else "#FFD700",
@@ -227,7 +233,7 @@ class MainGameScreen(tk.Frame):
         v_keys = getattr(self.data, "vault_keys", 0)
         if not self.btn_vault.winfo_ismapped():
             self.btn_vault.pack(side=tk.LEFT, padx=2, before=self.btn_manual)
-        self.btn_vault.config(
+        self._cfg(self.btn_vault,
             text=f"🔐 자물쇠({v_keys})" if (
                 v_keys > 0 or self.data.vault_session) else "🔐 자물쇠"
         )
@@ -239,85 +245,68 @@ class MainGameScreen(tk.Frame):
             has_done = any(time.time() >= m["end_time"]
                            for m in self.data.active_missions)
             if has_done:
-                self.btn_missions.config(
+                self._cfg(self.btn_missions,
                     text="🎁 작전완료!", bg="#38A169", fg="#FFFFFF")
             else:
                 cnt = len(self.data.active_missions)
-                self.btn_missions.config(
+                self._cfg(self.btn_missions,
                     text=f"🌐 작전({cnt}/2)" if cnt > 0 else "🌐 작전파견", bg="#2D3748", fg="#FFD700"
                 )
         elif self.btn_missions.winfo_ismapped():
             self.btn_missions.pack_forget()
 
         mode_tag = "🌙 [아지트] " if is_hard else "🏷 "
-        self.label_cat_name.config(text=f"{mode_tag}{self.data.cat_name}")
+        self._cfg(self.label_cat_name, text=f"{mode_tag}{self.data.cat_name}")
         self.label_churu.refresh()
         if self.data.churu >= MAX_CHURU:
-            self.label_churu.config(text="🐾 츄르: 1000T 개 (MAX)")
-        self.label_cps.config(
+            self._cfg(self.label_churu, text="🐾 츄르: 1000T 개 (MAX)")
+        self._cfg(self.label_cps,
             text=f"⚡ 최종 생산: {format_number(self.data.cps)}/초 | 👆 클릭당: +{format_number(self.data.click_power)}"
         )
 
         bonus_pct = int(self.data.total_rebirth_bonus * 100)
         if self.data.is_cursed:
             eff_tier = self.data.get_effective_rebirth_tier()
-            self.label_rebirth_info.config(
+            self._cfg(self.label_rebirth_info,
                 text=f"⚠️ 저주 적용: {eff_tier}단계 효과 (원래 {self.data.rebirth_tier}단계 | 보너스: +{bonus_pct}%)",
                 fg="#DC143C"
             )
         else:
-            self.label_rebirth_info.config(
+            self._cfg(self.label_rebirth_info,
                 text=f"현재 환생: {self.data.rebirth_tier}단계 (영구 생산력 보너스: +{bonus_pct}%)",
                 fg="#9400D3"
             )
 
         streak = self.data.stats.get("attendance_streak", 0)
-        self.label_leave_info.config(
+        self._cfg(self.label_leave_info,
             text=f"📅 연속 출석: {streak}일 | 🏖️ 출석 보호권: {self.data.leave_tickets}/{MAX_LEAVE_TICKETS}장"
         )
 
         sp = self.data.skill_points
-        self.btn_skills.config(
+        self._cfg(self.btn_skills,
             text=f"🌟 스킬({sp})" if sp > 0 else "🌟 스킬",
             bg="#DDA0DD" if sp > 0 else "#E6E6FA", fg="#4B0082"
         )
 
-        if len(self.data.graduates) > 0:
-            if not self.btn_missions.winfo_ismapped():
-                self.btn_missions.pack(
-                    side=tk.LEFT, padx=2, before=self.btn_manual)
-            has_done = any(time.time() >= m["end_time"]
-                           for m in self.data.active_missions)
-            if has_done:
-                self.btn_missions.config(
-                    text="🎁 작전완료!", bg="#38A169", fg="#FFFFFF")
-            else:
-                cnt = len(self.data.active_missions)
-                self.btn_missions.config(
-                    text=f"🌐 작전({cnt}/2)" if cnt > 0 else "🌐 작전파견", bg="#2D3748", fg="#FFD700"
-                )
-        elif self.btn_missions.winfo_ismapped():
-            self.btn_missions.pack_forget()
-
         if self.data.can_graduate_normal():
-            self.btn_rebirth.config(
+            self._cfg(self.btn_rebirth,
                 text="🔮 고양이 천국으로 환생하기", state=tk.NORMAL, bg="#8A2BE2")
         else:
             can_rebirth, milestone = self.data.check_next_rebirth_milestone()
             if can_rebirth == "cursed":
-                self.btn_rebirth.config(
+                self._cfg(self.btn_rebirth,
                     text=f"⚠️ 저주 상태! 가챠 화면에서 보석금({format_number(self.data.get_bail_cost())}) 납부 필요",
                     state=tk.DISABLED, bg="#DC143C"
                 )
             elif can_rebirth == "max_tier":
-                self.btn_rebirth.config(
+                self._cfg(self.btn_rebirth,
                     text="🔮 최고 단계 환생 완료 (전설의 집사)", state=tk.DISABLED, bg="#555555")
             elif can_rebirth:
-                self.btn_rebirth.config(
+                self._cfg(self.btn_rebirth,
                     text=f"🔮 환생 가능! ({format_number(milestone['req_churu'])} 츄르 달성)", state=tk.NORMAL, bg="#8A2BE2"
                 )
             else:
-                self.btn_rebirth.config(
+                self._cfg(self.btn_rebirth,
                     text=f"🔒 환생 잠김 ({format_number(milestone['req_churu'])} 츄르 필요)", state=tk.DISABLED, bg="#A9A9A9"
                 )
 
@@ -326,7 +315,7 @@ class MainGameScreen(tk.Frame):
                 continue
             if is_hard and idx >= len(self.data.graduates):
                 rank_info = AGENT_RANKS[idx]
-                self.shop_buttons[key].config(
+                self._cfg(self.shop_buttons[key],
                     text=f"🔒 [{rank_info['rank_name']} 공석]\n노말 모드 {rank_info['req_graduates']}회 졸업 시 요원 슬롯 해금!",
                     fg="#888888", activeforeground="#888888", bg="#EAEAEA", state=tk.DISABLED
                 )
@@ -354,7 +343,7 @@ class MainGameScreen(tk.Frame):
                     f"{target_txt}마리 | 💰1마리 {cost_1} | 💰10마리(우) {cost_10}"
                 )
             fg_color = "#000000" if self.data.churu >= cat["cost"] else "#A0A0A0"
-            self.shop_buttons[key].config(
+            self._cfg(self.shop_buttons[key],
                 text=text_layout, fg=fg_color, activeforeground=fg_color, bg="#FFFFFF", state=tk.NORMAL
             )
 
