@@ -53,8 +53,8 @@ BASE_CAT = [
 CHIIKAWA_BASE = [
     "......OOOOOO............OOOOOO......",
     ".....OOWWWWOO..........OOWWWWOO.....",
-    "....OOWPPPPWOO........OOWPPPPWOO....",
-    "....OOWPPPPWOOOOOOOOOOOOWPPPPWOO....",
+    "....OOWWWWWWOO........OOWWWWWWOO....",
+    "....OOWWWWWWOOOOOOOOOOOOWWWWWWOO....",
     ".....OOWWWWWWWWWWWWWWWWWWWWWWOO.....",
     "....OOWWWWWWWWWWWWWWWWWWWWWWWWOO....",
     "...OOWWWWWWWWWWWWWWWWWWWWWWWWWWOO...",
@@ -110,16 +110,17 @@ HACHIWARE_BASE = [
 
 
 USAGI_BASE = [
-    ".........OO..............OO.........",
-    "........OYYO............OYYO........",
-    ".......OYYYYO..........OYYYYO.......",
-    ".......OYPPYO..........OYPPYO.......",
-    ".......OYPPYO..........OYPPYO.......",
-    ".......OYPPYO..........OYPPYO.......",
-    ".......OYPPYO..........OYPPYO.......",
-    ".......OYYYYO..........OYYYYO.......",
-    ".......OYYYYOOOOOOOOOOOOYYYYO.......",
-    "......OOYYYYYYYYYYYYYYYYYYYYOO......",
+    ".............OO......OO.............",
+    "............OYYO....OYYO............",
+    "...........OYYYYO..OYYYYO...........",
+    "...........OYPPYO..OYPPYO...........",
+    "...........OYPPYO..OYPPYO...........",
+    "...........OYPPYO..OYPPYO...........",
+    "...........OYPPYO..OYPPYO...........",
+    "...........OYPPYO..OYPPYO...........",
+    "...........OYYYYO..OYYYYO...........",
+    ".........OOOOYYOOOOOOYYOOOO.........",
+    ".......OOYYYYYYYYYYYYYYYYYYOO.......",
     ".....OOYYYYYYYYYYYYYYYYYYYYYYOO.....",
     "....OOYYYYYYYYYYYYYYYYYYYYYYYYOO....",
     "...OOYYYYYYYYYYYYYYYYYYYYYYYYYYOO...",
@@ -142,7 +143,6 @@ USAGI_BASE = [
     ".....OODDDDYYYYYYYYYYYYYYDDDDOO.....",
     "......OOODDDDDDDDDDDDDDDDDDOOO......",
     "........OOOOOOOOOOOOOOOOOOOO........",
-    "....................................",
     "....................................",
 ]
 
@@ -243,7 +243,7 @@ class CatCanvas(tk.Canvas):
         elif active_set == "hachiware":
             self._blit(HACHIWARE_BASE, ox, oy, SET_PALETTE)
         elif active_set == "usagi":
-            self._blit(USAGI_BASE, ox, oy - 5, SET_PALETTE)
+            self._blit(USAGI_BASE, ox, oy - 6, SET_PALETTE)
         else:
             self._blit(BASE_CAT, ox, oy, {
                 "O": out, "F": fur["fill"],
@@ -283,12 +283,21 @@ class CatCanvas(tk.Canvas):
         # 4. 코 & 입 & 입 아이템
         if active_set == "usagi":
             self._blit([
-                "...OO...", "O..OO..O", ".OOOOOO.", ".OOPPOO.",
-                "..OOOO..", "........", "...OO...",
+                "...OO...",
+                "O..OO..O",
+                ".OOOOOO.",
+                ".OOPPOO.",
+                "..OOOO..",
+                "........",
+                "...OO...",
             ], ox + 14, oy + 16, {"O": out, "P": "#FF8FA3"})
         elif active_set != "none":
             self._blit([
-                "...OO...", "O..OO..O", ".OO..OO.", "........", "..OOOO..",
+                "...OO...",
+                "O..OO..O",
+                ".OO..OO.",
+                "........",
+                "..OOOO..",
             ], ox + 14, oy + 16, {"O": out})
         else:
             self._blit([".OO.", "OPPO"], ox + 16, oy +
@@ -358,8 +367,11 @@ class CatCanvas(tk.Canvas):
                 "OOOWO",
                 ".OOO.",
             ]
-            self._blit(chara_eye, ox + 6, oy + 10, {"O": out, "W": "#FFFFFF"})
-            self._blit(chara_eye, ox + 25, oy + 10, {"O": out, "W": "#FFFFFF"})
+
+            # left_x = 8 if active_set == "usagi" else 6
+            # right_x = 23 if active_set == "usagi" else 25
+            self._blit(chara_eye, ox + 8, oy + 10, {"O": out, "W": "#FFFFFF"})
+            self._blit(chara_eye, ox + 23, oy + 10, {"O": out, "W": "#FFFFFF"})
             return
 
         c_left, c_right = EYES[self.style["eye"]]
