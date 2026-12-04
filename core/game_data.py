@@ -640,14 +640,13 @@ class GameData:
             1 for cat, items in self.unlocked_styles.items()
             for item in items if self.get_style_info(cat, item) != 0
         )
-        self.stats["cat_cheese_count"] = max(self.stats.get(
-            "cat_cheese_count", 0), norm_st.cats["cheese"]["count"])
-        self.stats["cat_samsek_count"] = max(self.stats.get(
-            "cat_samsek_count", 0), norm_st.cats["samsek"]["count"])
-        self.stats["cat_black_count"] = max(self.stats.get(
-            "cat_black_count", 0), norm_st.cats["black"]["count"])
-        self.stats["cat_total_count"] = max(self.stats.get(
-            "cat_total_count", 0), sum(c["count"] for c in norm_st.cats.values()))
+        # "N마리 보유" 업적은 최고 기록이 아니라 지금 보유 중인 마리 수로 진행도를 센다
+        # (환생으로 고양이가 리셋되면 진행도도 같이 리셋, 이미 달성한 업적은 그대로 유지)
+        self.stats["cat_cheese_count"] = norm_st.cats["cheese"]["count"]
+        self.stats["cat_samsek_count"] = norm_st.cats["samsek"]["count"]
+        self.stats["cat_black_count"] = norm_st.cats["black"]["count"]
+        self.stats["cat_total_count"] = sum(
+            c["count"] for c in norm_st.cats.values())
         self.stats["click_upg_level"] = max(self.stats.get(
             "click_upg_level", 0), st.upgrades["glove"]["level"] + st.upgrades["massage"]["level"])
         self.stats["overtime_level"] = max(self.stats.get(
