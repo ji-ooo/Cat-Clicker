@@ -34,10 +34,13 @@ from core.vault_system import (
 class CustomizeScreen(tk.Frame):
     """고양이 부티크 피팅룸 메인 스크린"""
 
+    # STYLE_CATALOG에 있는 부위만 탭으로 보여준다 (세트가 없으면 세트 탭도 숨김)
     CATEGORIES = [
-        ("세트", "set"), ("털색", "fur"), ("무늬", "pattern"), ("눈색", "eye"),
-        ("눈모양", "eye_shape"), ("모자", "hat"), ("안경", "eyewear"),
-        ("목장식", "neck"), ("입", "mouth"), ("스티커", "sticker"),
+        (label, key) for label, key in [
+            ("세트", "set"), ("털색", "fur"), ("무늬", "pattern"), ("눈색", "eye"),
+            ("눈모양", "eye_shape"), ("모자", "hat"), ("안경", "eyewear"),
+            ("목장식", "neck"), ("입", "mouth"), ("스티커", "sticker"),
+        ] if key in STYLE_CATALOG
     ]
     LOCKED_ON_SET = {"fur", "pattern", "eye", "eye_shape"}
 
@@ -51,7 +54,9 @@ class CustomizeScreen(tk.Frame):
 
         self._preview_style = dict(self.data.cat_style)
         self._preview_style.setdefault("set", "none")
-        self._selected_tab = "set"
+        if "set" not in STYLE_CATALOG:
+            self._preview_style["set"] = "none"
+        self._selected_tab = self.CATEGORIES[0][1]
         self._tab_btns = {}
         self._item_btns = {}
         self._from_graduate = False
@@ -152,6 +157,8 @@ class CustomizeScreen(tk.Frame):
     def reset_to_current(self):
         self._preview_style = dict(self.data.cat_style)
         self._preview_style.setdefault("set", "none")
+        if "set" not in STYLE_CATALOG:
+            self._preview_style["set"] = "none"
         self._blush_var.set(self._preview_style.get("blush", True))
         self._preview_canvas.customize(**self._preview_style)
 
@@ -196,7 +203,7 @@ class CustomizeScreen(tk.Frame):
             return
         self._preview_style[category] = item_key
         if category == "set" and item_key != "none" and self._selected_tab in self.LOCKED_ON_SET:
-            self._selected_tab = "set"
+            self._selected_tab = "set"  # 세트를 고를 수 있다는 건 카탈로그에 세트가 있다는 뜻
             self._rebuild_item_grid()
         self._preview_canvas.customize(**self._preview_style)
         self.update_ui()
