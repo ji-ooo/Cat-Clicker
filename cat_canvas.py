@@ -192,6 +192,10 @@ class CatCanvas(tk.Canvas):
             if key == "blush":
                 self.style["blush"] = bool(value)
                 continue
+            if key == "set" and "set" not in STYLE_CATALOG:
+                # 카탈로그에 세트가 없으면 세트는 항상 '없음'으로 둔다 (예전 세이브 호환)
+                self.style["set"] = "none"
+                continue
             if key not in STYLE_CATALOG:
                 raise KeyError(f"알 수 없는 꾸미기 항목: {key}")
             if value not in STYLE_CATALOG[key]:
@@ -673,6 +677,7 @@ if __name__ == "__main__":
 
     labels = [("세트", "set"), ("털색", "fur"), ("무늬", "pattern"), ("눈색", "eye"), ("눈모양", "eye_shape"),
               ("머리", "hat"), ("안경", "eyewear"), ("입", "mouth"), ("스티커", "sticker"), ("목", "neck")]
+    labels = [(t, k) for t, k in labels if k in STYLE_CATALOG]
     for idx, (title, key) in enumerate(labels):
         add_choice(idx, title, key)
 
