@@ -299,28 +299,28 @@ INITIAL_UPGRADES = {
     "glove": {
         "name": "말랑 젤리 장갑 🧤", "base_cost": 50, "power_add": 1,
         "cost_multiplier": 1.65, "max_level": 50, "keep_on_rebirth": True,
-        "hint": "클릭 파워 +1 (10Lv마다 증폭, 영구 유지)"
+        "hint": "클릭 파워 +1 (10Lv마다 증폭, 환생 시 유지)"
     },
     "massage": {
         "name": "고급 마사지기 💆", "base_cost": 300, "power_add": 5,
         "cost_multiplier": 1.70, "max_level": 50, "keep_on_rebirth": True,
-        "hint": "클릭 파워 +5 (10Lv마다 증폭, 영구 유지)"
+        "hint": "클릭 파워 +5 (10Lv마다 증폭, 환생 시 유지)"
     },
     "overtime": {
         "name": "커피 믹스 야근 모드 ☕", "base_cost": 5000,
         "cost_multiplier": 2.3, "max_level": 30, "keep_on_rebirth": True,
-        "hint": "스텔스 효율 +2% (10Lv마다 +10%, 영구 유지)"
+        "hint": "스텔스 효율 +2% (10Lv마다 +10%, 환생 시 유지)"
     },
     "feeder": {
         "name": "자동 급식기 타이머 ⏲️", "base_cost": 25000,
         "cost_multiplier": 2.6, "max_level": 20, "keep_on_rebirth": True,
-        "hint": "트레이 효율 +3% (10Lv마다 +15%, 영구 유지)"
+        "hint": "트레이 효율 +3% (10Lv마다 +15%, 환생 시 유지)"
     },
     "catnip": {
         "name": "최고급 캣닙 재배단지 🌿", "base_cost": 50000,
         "cps_multiplier_add": 0.05, "cost_multiplier": 2.2, "max_level": None,
         "keep_on_rebirth": True,
-        "hint": "CPS +5% (5Lv마다 +25%, 영구 유지)"
+        "hint": "CPS +5% (5Lv마다 +25%, 환생 시 유지)"
     },
 }
 

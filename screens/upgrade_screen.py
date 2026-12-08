@@ -104,7 +104,7 @@ class UpgradeShopScreen(tk.Frame):
                 text="🎫 무료 강화권: 미보유 (출석 보상으로 획득 가능)", fg="#888888")
 
         for key, upg in self.data.upgrades.items():
-            keep_tag = " [영구]" if upg.get("keep_on_rebirth") else ""
+            keep_tag = " [환생 유지]" if upg.get("keep_on_rebirth") else ""
 
             if self.data.is_upgrade_maxed(key):
                 max_note = f" (효율 {stealth_pct}%)" if key == "overtime" else (
