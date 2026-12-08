@@ -3,7 +3,10 @@ import json
 import os
 import time
 import tkinter as tk
-from config import ACHIEVEMENTS, MAX_LEAVE_TICKETS, format_achievement_reward
+from config import (
+    ACHIEVEMENTS, MAX_LEAVE_TICKETS, REBIRTH_SKILL_TREE, SKILL_NODE_MAP,
+    format_achievement_reward,
+)
 from core.game_data import format_number
 from screens.ui_helpers import AutoResetLabel, ChuruHoverLabel
 from secret_codes import execute_secret_code
@@ -35,8 +38,24 @@ class StealthScreen(tk.Frame):
             "catnip": "베란다 미니 화분 상토 분갈이용",
         }
 
+        # 메모장 탭: 누를 게 많은 업그레이드·스킬은 별도 탭(파일)으로 분리
+        self.TABS = [
+            ("memo", "업무메모.txt"),
+            ("upg", "다이소_구매목록.txt"),
+            ("skill", "역량평가표.txt"),
+        ]
+        self.skill_branch_map = {
+            "stealth": "■ 원격·자동화 역량",
+            "active": "■ 현장 대응 역량",
+            "gacha": "■ 리스크 관리 역량",
+        }
+        self.current_tab = "memo"
+        self.tab_buttons = {}
+        self.pages = {}
+        self.skill_buttons = {}
+
         self.is_rebirth_hovered = False
-        self.toggles = {"cat": False, "upg": False, "ach": False}
+        self.toggles = {"cat": False, "ach": False}
         self._last_ach_snapshot = None
 
         self._last_type_time = 0.0
@@ -47,6 +66,18 @@ class StealthScreen(tk.Frame):
         self.create_widgets()
 
     def create_widgets(self):
+        # --- [영역 0] 메모장 스타일 파일 탭 바 ---
+        tab_bar = tk.Frame(self, bg="#F3F3F3")
+        tab_bar.pack(fill=tk.X)
+        for key, title in self.TABS:
+            btn = tk.Button(
+                tab_bar, text=f" {title} ", font=("Malgun Gothic", 9),
+                bd=0, highlightthickness=0, padx=10, pady=3, cursor="hand2",
+                command=lambda k=key: self.select_tab(k)
+            )
+            btn.pack(side=tk.LEFT, padx=(4 if key == "memo" else 0, 1), pady=(4, 0))
+            self.tab_buttons[key] = btn
+
         # --- [영역 1] 최상단 합산 영수증 & 멤버십 등급(환생/졸업/위약금) ---
         top_frame = tk.Frame(self, bg="#FFFFFF")
         top_frame.pack(fill=tk.X, padx=15, pady=(5, 2))
@@ -115,9 +146,17 @@ class StealthScreen(tk.Frame):
             bg="#FFFFFF", fg="#666666", anchor="w", padx=15
         )
         self.label_stealth_leave.pack(fill=tk.X, pady=(0, 3))
+
+        body = tk.Frame(self, bg="#FFFFFF")
+        body.pack(fill=tk.BOTH, expand=True)
+        memo_page = tk.Frame(body, bg="#FFFFFF")
+        upg_page = tk.Frame(body, bg="#FFFFFF")
+        skill_page = tk.Frame(body, bg="#FFFFFF")
+        self.pages = {"memo": memo_page, "upg": upg_page, "skill": skill_page}
+
         # --- [영역 3] 노션 토글 1: 이마트 장보기 목록 (고양이 영입) ---
-        tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-        cat_zone = tk.Frame(self, bg="#FFFFFF")
+        tk.Frame(memo_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        cat_zone = tk.Frame(memo_page, bg="#FFFFFF")
         cat_zone.pack(fill=tk.X, padx=15, pady=1)
 
         self.btn_toggle_cat = tk.Button(
@@ -141,20 +180,14 @@ class StealthScreen(tk.Frame):
                      k=key: self.controller.handle_buy_ten(k))
             self.cat_buttons[key] = btn
 
-        # --- [영역 4] 노션 토글 2: 다이소 구매 목록 (업그레이드) ---
-        tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-        upg_zone = tk.Frame(self, bg="#FFFFFF")
-        upg_zone.pack(fill=tk.X, padx=15, pady=1)
-
-        self.btn_toggle_upg = tk.Button(
-            upg_zone, text="▶ 다이소 구매 목록", font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF", activebackground="#F8F8F8", fg="#DC143C",
-            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
-            command=lambda: self.toggle_section("upg")
-        )
-        self.btn_toggle_upg.pack(fill=tk.X)
-
-        self.upg_content = tk.Frame(upg_zone, bg="#FFFFFF")
+        # --- [탭 2] 다이소 구매 목록 (업그레이드) ---
+        tk.Frame(upg_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        tk.Label(
+            upg_page, text="다이소 구매 목록  (클릭: 구매 / 우클릭: 법카 결제)",
+            font=("Malgun Gothic", 9, "bold"), bg="#FFFFFF", fg="#DC143C", anchor="w"
+        ).pack(fill=tk.X, padx=15, pady=(2, 4))
+        self.upg_content = tk.Frame(upg_page, bg="#FFFFFF")
+        self.upg_content.pack(fill=tk.X, padx=15)
         for key, upg in self.data.upgrades.items():
             btn = tk.Button(
                 self.upg_content, text=f"  [ ] {self.name_map.get(key, upg['name'])} / {upg['cost']}",
@@ -167,9 +200,39 @@ class StealthScreen(tk.Frame):
                      k=key: self.controller.handle_upgrade_corp_card(k))
             self.upg_buttons[key] = btn
 
+        # --- [탭 3] 역량평가표 (공용 스킬 트리) ---
+        tk.Frame(skill_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        self.label_skill_points = tk.Label(
+            skill_page, text="", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", fg="#4682B4", anchor="w"
+        )
+        self.label_skill_points.pack(fill=tk.X, padx=15, pady=(2, 2))
+        self.label_skill_status = AutoResetLabel(
+            skill_page, default_text="※ 항목을 클릭하면 평가 점수(SP)를 배정합니다.",
+            default_fg="#888888", default_bg="#FFFFFF",
+            font=("Malgun Gothic", 8), anchor="w"
+        )
+        self.label_skill_status.pack(fill=tk.X, padx=15, pady=(0, 4))
+        for branch_key, branch in REBIRTH_SKILL_TREE.items():
+            tk.Label(
+                skill_page, text=self.skill_branch_map.get(branch_key, branch["title"]),
+                font=("Malgun Gothic", 9, "bold"), bg="#FFFFFF", fg="#333333", anchor="w"
+            ).pack(fill=tk.X, padx=15, pady=(4, 0))
+            for sk in branch["skills"]:
+                btn = tk.Button(
+                    skill_page, text="", font=("Malgun Gothic", 9),
+                    bg="#FFFFFF", activebackground="#FFFFFF", fg="#000000",
+                    bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+                    command=lambda sid=sk["id"]: self.on_stealth_skill_click(sid)
+                )
+                btn.pack(fill=tk.X, padx=15, pady=0)
+                btn.bind("<Enter>", lambda e, d=sk["desc"]: self.label_skill_status.show_temp(
+                    text=f"※ {d}", fg="#555555", duration_ms=4000))
+                self.skill_buttons[sk["id"]] = btn
+
         # --- [영역 5] 노션 토글 3: 영수증 스탬프 미션 (업적) ---
-        tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
-        ach_zone = tk.Frame(self, bg="#FFFFFF")
+        tk.Frame(memo_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        ach_zone = tk.Frame(memo_page, bg="#FFFFFF")
         ach_zone.pack(fill=tk.X, padx=15, pady=1)
 
         self.btn_toggle_ach = tk.Button(
@@ -189,9 +252,9 @@ class StealthScreen(tk.Frame):
         self.ach_text.config(state=tk.DISABLED)
 
         # --- [영역 6] 하단 위장 업무 메모장 본문 ---
-        tk.Frame(self, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        tk.Frame(memo_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
         self.fake_text = tk.Text(
-            self, font=("Malgun Gothic", 10), bd=0, highlightthickness=0,
+            memo_page, font=("Malgun Gothic", 10), bd=0, highlightthickness=0,
             wrap=tk.WORD, padx=15, pady=5
         )
         self.fake_text.pack(fill=tk.BOTH, expand=True)
@@ -200,6 +263,68 @@ class StealthScreen(tk.Frame):
         self.fake_text.bind("<KeyPress>", self._on_fake_text_key)
         self.fake_text.bind("<KeyRelease>", self._schedule_memo_save)
         self.fake_text.bind("<Return>", self._on_fake_text_return)
+
+        self.select_tab("memo", refresh=False)
+
+    # ------------------------------------------
+    # 메모장 탭 전환 & 역량평가표(스킬)
+    # ------------------------------------------
+    def select_tab(self, key, refresh=True):
+        if key not in self.pages:
+            return
+        self.current_tab = key
+        for k, page in self.pages.items():
+            if k == key:
+                page.pack(fill=tk.BOTH, expand=True)
+            else:
+                page.pack_forget()
+        for k, btn in self.tab_buttons.items():
+            active = (k == key)
+            btn.config(
+                bg="#FFFFFF" if active else "#F3F3F3",
+                activebackground="#FFFFFF" if active else "#E8E8E8",
+                fg="#000000" if active else "#777777",
+                font=("Malgun Gothic", 9, "bold" if active else "normal"),
+            )
+        if key == "memo":
+            self.fake_text.focus_set()
+        if refresh:
+            self.update_ui()
+
+    def on_stealth_skill_click(self, skill_id):
+        res = self.data.upgrade_skill(skill_id)
+        msgs = {
+            "success": ("※ 평가 점수 배정 완료.", "#2E8B57"),
+            "max_lv": ("※ 이미 최고 등급인 항목입니다.", "#888888"),
+            "req_locked": ("※ 선행 항목 등급이 부족합니다.", "#B8860B"),
+            "no_sp": ("※ 배정 가능한 평가 점수(SP)가 부족합니다.", "#DC143C"),
+        }
+        text, fg = msgs.get(res, ("※ 처리할 수 없는 항목입니다.", "#888888"))
+        self.label_skill_status.show_temp(text=text, fg=fg, duration_ms=2500)
+        self.update_ui()
+
+    def _refresh_skill_tab(self):
+        self.label_skill_points.config(
+            text=f"역량평가표  |  배정 가능 점수: {self.data.skill_points} SP"
+        )
+        for sid, btn in self.skill_buttons.items():
+            sk = SKILL_NODE_MAP[sid]
+            lv, max_lv = self.data.get_skill_level(sid), sk["max_lv"]
+            if lv >= max_lv:
+                btn.config(text=f"  [V] {sk['name']} ({lv}/{max_lv}) 완료",
+                           fg="#2E8B57", activeforeground="#2E8B57")
+                continue
+            ok, reason = self.data.can_upgrade_skill(sid)
+            if reason == "req_locked":
+                req_id, req_lv = sk["req"]
+                req_name = SKILL_NODE_MAP[req_id]["name"]
+                btn.config(text=f"  [-] {sk['name']} ({lv}/{max_lv}) - 선행: {req_name} {req_lv}등급",
+                           fg="#C0C0C0", activeforeground="#C0C0C0")
+            else:
+                mark = " " if ok else "X"
+                btn.config(text=f"  [{mark}] {sk['name']} ({lv}/{max_lv}) / {sk['cost']}점",
+                           fg="#000000" if ok else "#A0A0A0",
+                           activeforeground="#000000" if ok else "#A0A0A0")
 
     def load_memo(self):
         default_text = "# TODO\n## 지난 주 금요일 메일 취합 회신 (중요 메일함)\n## "
@@ -311,11 +436,6 @@ class StealthScreen(tk.Frame):
                 text=f"{'▼' if is_open else '▶'} 이마트 장보기 목록")
             self.cat_content.pack(fill=tk.X, pady=(
                 2, 2)) if is_open else self.cat_content.pack_forget()
-        elif key == "upg":
-            self.btn_toggle_upg.config(
-                text=f"{'▼' if is_open else '▶'} 다이소 구매 목록")
-            self.upg_content.pack(fill=tk.X, pady=(
-                2, 2)) if is_open else self.upg_content.pack_forget()
         elif key == "ach":
             done_cnt, total_cnt = len(
                 self.data.unlocked_achievements), len(ACHIEVEMENTS)
@@ -541,6 +661,9 @@ class StealthScreen(tk.Frame):
                     text=f"  [{' ' if can_buy else 'X'}] {display_name} ({upg['level']}개) / {format_number(upg['cost'])}{card_tag}",
                     fg="#000000" if can_buy else "#A0A0A0", activeforeground="#000000" if can_buy else "#A0A0A0"
                 )
+
+        if self.current_tab == "skill":
+            self._refresh_skill_tab()
 
         if getattr(self.data, "pending_offline_reward", None):
             sec = self.data.pending_offline_reward["seconds"]

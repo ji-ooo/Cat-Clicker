@@ -252,6 +252,7 @@ class CuteCatGameApp:
         self.stealth_screen.pack(fill=tk.BOTH, expand=True)
         self.stealth_screen.fake_text.pack(
             fill=tk.BOTH, expand=True, padx=10, pady=0)
+        self.stealth_screen.select_tab("memo")  # 위장 전환 시 항상 메모 탭부터
         self.root.title("Notepad")
         self.data.is_stealth = True
 
