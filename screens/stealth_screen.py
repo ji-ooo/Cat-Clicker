@@ -49,6 +49,21 @@ class StealthScreen(tk.Frame):
             "active": "■ 현장 대응 역량",
             "gacha": "■ 리스크 관리 역량",
         }
+        # 역량평가표에서 보일 위장 항목명 (실제 스킬명 대신 업무 용어)
+        self.skill_alias = {
+            "st_dual_sync": "업무 병행 처리",
+            "st_stealth_cap": "보안 문서 작성",
+            "st_tray_cap": "업무 자동화(RPA)",
+            "st_overdrive": "성과 연동 인센티브",
+            "ac_power": "타이핑 속도",
+            "ac_discount": "거래처 단가 협상",
+            "ac_cps_link": "회의 시간 관리",
+            "ac_crit": "몰입 근무",
+            "ga_payout": "투자 수익률 관리",
+            "ga_shield": "손실 위험 관리",
+            "ga_offline_cap": "재고 창고 관리",
+            "ga_daily_boost": "우수 협력사 계약",
+        }
         self.current_tab = "memo"
         self.tab_buttons = {}
         self.pages = {}
@@ -183,7 +198,7 @@ class StealthScreen(tk.Frame):
         # --- [탭 2] 다이소 구매 목록 (업그레이드) ---
         tk.Frame(upg_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
         tk.Label(
-            upg_page, text="다이소 구매 목록  (클릭: 구매 / 우클릭: 법카 결제)",
+            upg_page, text="다이소 구매 목록",
             font=("Malgun Gothic", 9, "bold"), bg="#FFFFFF", fg="#DC143C", anchor="w"
         ).pack(fill=tk.X, padx=15, pady=(2, 4))
         self.upg_content = tk.Frame(upg_page, bg="#FFFFFF")
@@ -208,7 +223,7 @@ class StealthScreen(tk.Frame):
         )
         self.label_skill_points.pack(fill=tk.X, padx=15, pady=(2, 2))
         self.label_skill_status = AutoResetLabel(
-            skill_page, default_text="※ 항목을 클릭하면 평가 점수(SP)를 배정합니다.",
+            skill_page, default_text="※ 항목별 평가 등급 입력란",
             default_fg="#888888", default_bg="#FFFFFF",
             font=("Malgun Gothic", 8), anchor="w"
         )
@@ -297,7 +312,7 @@ class StealthScreen(tk.Frame):
             "success": ("※ 평가 점수 배정 완료.", "#2E8B57"),
             "max_lv": ("※ 이미 최고 등급인 항목입니다.", "#888888"),
             "req_locked": ("※ 선행 항목 등급이 부족합니다.", "#B8860B"),
-            "no_sp": ("※ 배정 가능한 평가 점수(SP)가 부족합니다.", "#DC143C"),
+            "no_sp": ("※ 배정 가능한 평가 점수가 부족합니다.", "#DC143C"),
         }
         text, fg = msgs.get(res, ("※ 처리할 수 없는 항목입니다.", "#888888"))
         self.label_skill_status.show_temp(text=text, fg=fg, duration_ms=2500)
@@ -305,24 +320,25 @@ class StealthScreen(tk.Frame):
 
     def _refresh_skill_tab(self):
         self.label_skill_points.config(
-            text=f"역량평가표  |  배정 가능 점수: {self.data.skill_points} SP"
+            text=f"역량평가표  |  잔여 평가 점수: {self.data.skill_points}점"
         )
         for sid, btn in self.skill_buttons.items():
             sk = SKILL_NODE_MAP[sid]
+            name = self.skill_alias.get(sid, sk["name"])
             lv, max_lv = self.data.get_skill_level(sid), sk["max_lv"]
             if lv >= max_lv:
-                btn.config(text=f"  [V] {sk['name']} ({lv}/{max_lv}) 완료",
+                btn.config(text=f"  [V] {name} ({lv}/{max_lv}) 완료",
                            fg="#2E8B57", activeforeground="#2E8B57")
                 continue
             ok, reason = self.data.can_upgrade_skill(sid)
             if reason == "req_locked":
                 req_id, req_lv = sk["req"]
-                req_name = SKILL_NODE_MAP[req_id]["name"]
-                btn.config(text=f"  [-] {sk['name']} ({lv}/{max_lv}) - 선행: {req_name} {req_lv}등급",
+                req_name = self.skill_alias.get(req_id, SKILL_NODE_MAP[req_id]["name"])
+                btn.config(text=f"  [-] {name} ({lv}/{max_lv}) - 선행: {req_name} {req_lv}등급",
                            fg="#C0C0C0", activeforeground="#C0C0C0")
             else:
                 mark = " " if ok else "X"
-                btn.config(text=f"  [{mark}] {sk['name']} ({lv}/{max_lv}) / {sk['cost']}점",
+                btn.config(text=f"  [{mark}] {name} ({lv}/{max_lv}) / {sk['cost']}점",
                            fg="#000000" if ok else "#A0A0A0",
                            activeforeground="#000000" if ok else "#A0A0A0")
 
@@ -559,10 +575,10 @@ class StealthScreen(tk.Frame):
         self.is_rebirth_hovered = True
         if self.data.is_cursed:
             self.btn_hidden_rebirth.config(
-                text=f"[클릭 시 위약금 {format_number(self.data.get_bail_cost())} 원 납부]")
+                text=f"[위약금 {format_number(self.data.get_bail_cost())} 원 납부]")
             return
         if self.data.can_graduate_normal():
-            self.btn_hidden_rebirth.config(text="[클릭 시 일반 세계 수료 및 아지트 개방]")
+            self.btn_hidden_rebirth.config(text="[과정 최종 수료 처리]")
             return
         can_rebirth, milestone = self.data.check_next_rebirth_milestone()
         if can_rebirth in (True, False) and milestone is not None:
@@ -583,7 +599,7 @@ class StealthScreen(tk.Frame):
 
         streak = self.data.stats.get("attendance_streak", 0)
         corp_cnt = self.data.get_total_corp_cards()
-        corp_txt = f" | 법카 {corp_cnt}장(우클릭)" if corp_cnt > 0 else ""
+        corp_txt = f" | 법카 {corp_cnt}장" if corp_cnt > 0 else ""
         self.label_stealth_leave.config(
             text=f"● 근태: 연속 {streak}일 | 연차 {self.data.leave_tickets}/{MAX_LEAVE_TICKETS}일{corp_txt}"
         )
@@ -642,7 +658,7 @@ class StealthScreen(tk.Frame):
                 f", x{mult}" if mult > 1 else "") if next_target else f"{cat['count']}개, MAX x{mult}"
             can_buy = self.data.churu >= cat["cost"]
             btn.config(
-                text=f"  [{' ' if can_buy else 'X'}] {display_name} ({count_str}) / {cost_1} | 우: {cost_10}",
+                text=f"  [{' ' if can_buy else 'X'}] {display_name} ({count_str}) / {cost_1} | 10개 묶음 {cost_10}",
                 fg="#000000" if can_buy else "#A0A0A0", activeforeground="#000000" if can_buy else "#A0A0A0"
             )
 
