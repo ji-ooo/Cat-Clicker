@@ -1,11 +1,12 @@
 # secret_codes.py
+from config import REBIRTH_MILESTONES
 from core.game_data import format_number
 
 # 구조:
 # "입력할_코드": {
 #     "message": "엔터 입력 시 해당 줄에 표시될 텍스트",
 #     "keep": True(남김) / False(1.2초 후 자동 삭제),
-#     "reward_type": None | "add_churu" | "mult_churu" | "cps_minutes" | "add_sp" | "add_keys",
+#     "reward_type": None | "add_churu" | "mult_churu" | "cps_minutes" | "add_sp" | "add_keys" | "rebirth_up",
 #     "value": 보상 수치,
 # }
 
@@ -28,6 +29,12 @@ SECRET_CODE_BOOK = {
         "keep": False,
         "reward_type": "cps_minutes",
         "value": 60,   # 현재 초당 생산량(CPS) 60분치 지급
+    },
+    "promotion_approved": {
+        "message": "approved.",
+        "keep": False,
+        "reward_type": "rebirth_up",
+        "value": 1,    # 현재 모드 환생 단계 +1 (츄르·고양이 초기화 없음)
     },
 }
 
@@ -59,6 +66,23 @@ def execute_secret_code(code_str, data):
     elif r_type == "add_keys" and val > 0:
         data.vault_keys = min(10, data.vault_keys + int(val))
         notice = f"열쇠 +{int(val)}개"
+    elif r_type == "rebirth_up" and val > 0:
+        # 환생 단계만 올림 (츄르·고양이·업그레이드는 그대로). 첫 돌파 SP는 일반 환생처럼 지급
+        status, _ = data.check_next_rebirth_milestone()
+        if status == "cursed":
+            notice = "위약금 정산 후 가능"
+        elif status == "max_tier":
+            notice = "이미 최고 등급"
+        else:
+            up = min(int(val), len(REBIRTH_MILESTONES) - data.rebirth_tier)
+            sp = 0
+            for _ in range(up):
+                data.rebirth_tier += 1
+                data.stats["rebirth_count"] = data.stats.get("rebirth_count", 0) + 1
+                sp += data._grant_rebirth_tier_sp_if_new(data.active_mode, data.rebirth_tier)
+            data.sync_static_stats()
+            data.calculate_costs_and_stats()
+            notice = f"{data.rebirth_tier}등급 달성" + (f" (+{sp} SP)" if sp else "")
 
     if r_type is not None:
         data.save_game()
