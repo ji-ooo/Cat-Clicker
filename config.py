@@ -343,6 +343,10 @@ GACHA_PENALTY_MIN_RATIO = 0.35  # 고액 베팅 페널티 발동 기준 (50% 이
 BAIL_COST_RATIO = 0.30
 MAX_CHURU = 1_000_000_000_000_000
 
+# --- 하드모드(비밀 아지트) 밸런스 ---
+HARD_INCOME_MULT = 0.15        # 하드 CPS·클릭 수입 배율 (노말 대비 약 1/6.7)
+HARD_MISSION_SLOT_MULT = 0.5   # 현장 배치 요원이 작전 파견(겸직) 중일 때 그 슬롯 생산 배율
+
 SLOT_NAMES = {
     "fur": "털색",
     "pattern": "무늬",

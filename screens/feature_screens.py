@@ -929,11 +929,11 @@ class SecretMissionScreen(tk.Frame):
                     self._timer_labels.append((m["end_time"], lbl_rem))
 
         idle_agents = [ag for ag in self.data.graduates if self.data.get_agent_status(
-            ag["id"])[0] == "idle"]
+            ag["id"])[0] != "mission"]
         board_hdr = tk.Frame(self._body, bg="#1E222D")
         board_hdr.pack(fill=tk.X, pady=(2, 3))
 
-        tk.Label(board_hdr, text=f"📋 첩보 의뢰판 (대기: {len(idle_agents)}명)", font=(
+        tk.Label(board_hdr, text=f"📋 첩보 의뢰판 (파견 가능: {len(idle_agents)}명)", font=(
             "Malgun Gothic", 9, "bold"), bg="#1E222D", fg="#FFD700", anchor="w").pack(side=tk.LEFT)
         reroll_cost = max(100, int(self.data.modes["hard"].cps * 300))
         tk.Button(board_hdr, text=f"🔄 갱신 ({format_number(reroll_cost)})", font=("Malgun Gothic", 8, "bold"), bg="#2D3748",
@@ -965,7 +965,7 @@ class SecretMissionScreen(tk.Frame):
 
     def _open_squad_builder(self, mission_cfg):
         idle_agents = [ag for ag in self.data.graduates if self.data.get_agent_status(
-            ag["id"])[0] == "idle"]
+            ag["id"])[0] != "mission"]
         if not idle_agents:
             return
         dlg = tk.Toplevel(self)
@@ -1011,8 +1011,9 @@ class SecretMissionScreen(tk.Frame):
             tr = evaluate_agent_traits(ag.get("style", {}))
             v = tk.BooleanVar(value=False)
             vars_map[ag["id"]] = v
+            slot_tag = " | 🏢현장 겸직(생산↓)" if self.data.get_agent_slot(ag["id"]) else ""
             tk.Checkbutton(
-                list_frame, text=f"{ag['name']} | {tr['specialty']} | [{tr['pat_env']}] -{int(round((tr['pat_cut'] + tr['hat_cut']) * 100))}%",
+                list_frame, text=f"{ag['name']} | {tr['specialty']} | [{tr['pat_env']}] -{int(round((tr['pat_cut'] + tr['hat_cut']) * 100))}%{slot_tag}",
                 variable=v, font=("Malgun Gothic", 8, "bold"), bg="#282E3D", fg="#F0F4F8", selectcolor="#1E222D",
                 activebackground="#282E3D", activeforeground="#FFD700", anchor="w", padx=8, pady=4, cursor="hand2",
                 command=lambda var=v: (_update_preview() or (
@@ -1180,9 +1181,11 @@ class SecretMissionScreen(tk.Frame):
             if ag:
                 spec = ag.get("specialty") or evaluate_agent_traits(
                     ag.get("style", {}))["specialty"]
-                txt = f"{s_title}: [{ag['name']}] ({spec}) x{self.data._get_hard_slot_agent_mult(sk, 'hard'):.2f}"
+                on_mission = self.data.get_agent_status(ag["id"])[0] == "mission"
+                job_tag = " · 🚀파견 겸직 중" if on_mission else ""
+                txt = f"{s_title}: [{ag['name']}] ({spec}) x{self.data._get_hard_slot_agent_mult(sk, 'hard'):.2f}{job_tag}"
             else:
-                txt = f"{s_title}: (비어 있음)"
+                txt = f"{s_title}: (비어 있음 · 휴업)"
             tk.Label(row, text=txt, font=("Malgun Gothic", 8, "bold"), bg="#1E222D",
                      fg="#F0F4F8" if ag else "#A0AEC0", anchor="w").pack(side=tk.LEFT, fill=tk.X, expand=True)
             tk.Button(row, text="교대", font=("Malgun Gothic", 8, "bold"), bg="#3182CE", fg="#FFFFFF", cursor="hand2",
@@ -1220,8 +1223,10 @@ class SecretMissionScreen(tk.Frame):
         for idx, ag in enumerate(self.data.graduates, start=1):
             st, extra = self.data.get_agent_status(ag["id"])
             tr = evaluate_agent_traits(ag.get("style", {}))
+            home_slot = self.data.get_agent_slot(ag["id"])
             badge, badge_fg = (f"🏢 {slot_short.get(extra, '')}", "#68D391") if st == "deployed" else (
-                ("🚀 파견 중", "#F6AD55") if st == "mission" else ("💤 대기 중", "#CBD5E0"))
+                (f"🚀 파견 중{' (' + slot_short.get(home_slot, '') + ' 겸직)' if home_slot else ''}", "#F6AD55")
+                if st == "mission" else ("💤 대기 중", "#CBD5E0"))
             card = tk.Frame(inner, bg="#282E3D", bd=1,
                             relief=tk.GROOVE, padx=6, pady=4)
             card.pack(fill=tk.X, pady=2)
@@ -1241,17 +1246,8 @@ class SecretMissionScreen(tk.Frame):
         if not candidates:
             messagebox.showinfo("교대 불가", "파견 중이 아닌 배치 가능 요원이 없습니다.")
             return
-        lines = [
-            f"{i}. {ag['name']} ({ag.get('specialty', '')}) [{'현재 ' + extra + ' 슬롯' if st == 'deployed' else '대기'}]"
-            for i, ag in enumerate(candidates, start=1) for st, extra in [self.data.get_agent_status(ag["id"])]
-        ]
-        pick = simpledialog.askinteger(
-            "🔄 현장 요원 배치/교대", "해당 슬롯에 배치할 요원 번호를 입력하세요:\n\n" + "\n".join(lines), minvalue=1, maxvalue=len(candidates))
-        if pick is not None:
-            self.data.assign_agent_to_slot(
-                slot_key, candidates[pick - 1]["id"])
-            self.controller.update_ui_display()
-            self.refresh()
+        # 대표 교대와 같은 얼굴 카드 화면에서 클릭으로 배치
+        self.controller.show_agent_picker(slot_key)
 
     def _on_unassign_slot(self, slot_key):
         self.data.assign_agent_to_slot(slot_key, None)
@@ -1651,24 +1647,29 @@ class VaultScreen(tk.Frame):
 class LeaderSelectScreen(tk.Frame):
     """졸업 요원들의 얼굴과 스펙을 보고 클릭해 아지트 대표로 지정하는 스크린"""
 
+    SLOT_TITLES = {"cheese": "1번 슬롯 (치즈)", "samsek": "2번 슬롯 (삼색)", "black": "3번 슬롯 (올블랙)"}
+
     def __init__(self, parent, controller):
         super().__init__(parent, bg="#1E222D")
         self.controller = controller
         self.data = controller.data
+        self._slot_key = None  # None이면 대표 선택, 슬롯 키면 현장 배치 선택
         self._build_ui()
 
     def _build_ui(self):
         header = tk.Frame(self, bg="#1E222D")
         header.pack(fill=tk.X, padx=14, pady=(12, 6))
 
-        tk.Label(
+        self._lbl_title = tk.Label(
             header, text="🎖️ 비밀 아지트 대표 요원 선택",
             font=("Malgun Gothic", 12, "bold"), bg="#1E222D", fg="#FFD700"
-        ).pack()
-        tk.Label(
+        )
+        self._lbl_title.pack()
+        self._lbl_sub = tk.Label(
             header, text="아지트 메인에 세울 요원을 클릭하세요",
             font=("Malgun Gothic", 8), bg="#1E222D", fg="#A0AEC0"
-        ).pack(pady=(2, 0))
+        )
+        self._lbl_sub.pack(pady=(2, 0))
 
         wrap = tk.Frame(self, bg="#1E222D")
         wrap.pack(fill=tk.BOTH, expand=True, padx=14, pady=4)
@@ -1696,11 +1697,37 @@ class LeaderSelectScreen(tk.Frame):
 
         bottom = tk.Frame(self, bg="#1E222D")
         bottom.pack(fill=tk.X, padx=14, pady=(6, 12))
-        tk.Button(
+        self._btn_back = tk.Button(
             bottom, text="🔙 아지트 메인으로 돌아가기", font=("Malgun Gothic", 10, "bold"),
             bg="#4A5568", fg="#FFFFFF", height=2, cursor="hand2",
-            command=self.controller.show_main_screen
-        ).pack(fill=tk.X)
+            command=self._go_back
+        )
+        self._btn_back.pack(fill=tk.X)
+
+    def open_for_leader(self):
+        self._slot_key = None
+        self.refresh()
+
+    def open_for_slot(self, slot_key):
+        self._slot_key = slot_key
+        self.refresh()
+
+    def _go_back(self):
+        if self._slot_key:
+            self.controller.show_mission_screen()
+        else:
+            self.controller.show_main_screen()
+
+    @staticmethod
+    def _center_mini_cat(mini, w, h, max_scale=0.65):
+        """미니 캔버스에 그린 고양이를 실제 그림 범위 기준으로 정가운데에 맞추고 칸에 맞게 축소"""
+        bb = mini.bbox("all")
+        if not bb:
+            return
+        bw, bh = max(1, bb[2] - bb[0]), max(1, bb[3] - bb[1])
+        scale = min(max_scale, (w - 8) / bw, (h - 8) / bh)
+        mini.move("all", w / 2 - (bb[0] + bb[2]) / 2, h / 2 - (bb[1] + bb[3]) / 2)
+        mini.scale("all", w / 2, h / 2, scale, scale)
 
     def _on_wheel(self, event):
         if self.winfo_ismapped() and self._canvas.winfo_exists() and self._canvas.yview() != (0.0, 1.0):
@@ -1713,10 +1740,23 @@ class LeaderSelectScreen(tk.Frame):
         for w in self._grid_frame.winfo_children():
             w.destroy()
 
-        cur_leader = self.data.get_hard_leader()
-        cur_id = cur_leader["id"] if cur_leader else None
+        slot_mode = self._slot_key is not None
+        if slot_mode:
+            self._lbl_title.config(text=f"🏢 {self.SLOT_TITLES.get(self._slot_key, '')} 요원 배치")
+            self._lbl_sub.config(text="이 슬롯에 배치할 요원을 클릭하세요 (파견 중인 요원은 제외)")
+            self._btn_back.config(text="🔙 작전 화면으로 돌아가기")
+            cur_id = self.data.deployed_slots.get(self._slot_key)
+            agents = [ag for ag in self.data.graduates
+                      if self.data.get_agent_status(ag["id"])[0] != "mission"]
+        else:
+            self._lbl_title.config(text="🎖️ 비밀 아지트 대표 요원 선택")
+            self._lbl_sub.config(text="아지트 메인에 세울 요원을 클릭하세요")
+            self._btn_back.config(text="🔙 아지트 메인으로 돌아가기")
+            cur_leader = self.data.get_hard_leader()
+            cur_id = cur_leader["id"] if cur_leader else None
+            agents = list(self.data.graduates)
 
-        for idx, ag in enumerate(self.data.graduates):
+        for idx, ag in enumerate(agents):
             is_cur = (ag["id"] == cur_id)
             card_bg = "#2C354D" if is_cur else "#252B3B"
             card = tk.Frame(
@@ -1729,20 +1769,21 @@ class LeaderSelectScreen(tk.Frame):
                       2, padx=4, pady=4, sticky="nsew")
 
             mini = CatCanvas(card, width=155, height=110, bg="#141824")
-            mini.OFFSET_X = -68
-            mini.OFFSET_Y = -22
-            mini.draw_ugly_cat()
             try:
                 mini.customize(**ag.get("style", {}))
             except ValueError:
                 pass
-            mini.scale("all", 77, 55, 0.65, 0.65)
+            self._center_mini_cat(mini, 155, 110)
             mini.pack(pady=(0, 4))
 
             tr = evaluate_agent_traits(ag.get("style", {}))
             cut_pct = int(round((tr["pat_cut"] + tr["hat_cut"]) * 100))
             restyle_cnt = int(ag.get("restyle_count", 0))
             cost_txt = "외형변경 1회 무료" if restyle_cnt == 0 else f"외형변경 {restyle_cnt}회 완료"
+            if slot_mode:
+                other = self.data.get_agent_slot(ag["id"])
+                cost_txt = (f"현재 {self.SLOT_TITLES.get(other, '').split(' ')[0]} 배치 중"
+                            if other and other != self._slot_key else ("이 슬롯 배치 중" if is_cur else "대기 중"))
 
             lbl_name = tk.Label(
                 card, text=f"{'★ ' if is_cur else ''}{ag['name']}",
@@ -1757,9 +1798,13 @@ class LeaderSelectScreen(tk.Frame):
             )
             lbl_spec.pack(pady=(1, 4))
 
+            if slot_mode:
+                cur_txt, pick_txt = "✔ 현재 배치 중", "👉 이 슬롯에 배치"
+            else:
+                cur_txt, pick_txt = "✔ 현재 아지트 대표", "👉 대표 요원 지정"
             btn = tk.Button(
                 card,
-                text="✔ 현재 아지트 대표" if is_cur else "👉 대표 요원 지정",
+                text=cur_txt if is_cur else pick_txt,
                 font=("Malgun Gothic", 8, "bold"),
                 bg="#38A169" if is_cur else "#805AD5",
                 fg="#FFFFFF", state=tk.DISABLED if is_cur else tk.NORMAL,
@@ -1778,6 +1823,11 @@ class LeaderSelectScreen(tk.Frame):
             self._grid_frame.columnconfigure(c, weight=1, uniform="ldr_col")
 
     def _pick_leader(self, agent_id):
+        if self._slot_key:
+            self.data.assign_agent_to_slot(self._slot_key, agent_id)
+            self.controller.update_ui_display()
+            self.controller.show_mission_screen()
+            return
         if self.data.set_hard_leader(agent_id):
             try:
                 self.controller.main_screen.cat_canvas.customize(
