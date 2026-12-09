@@ -6,7 +6,8 @@ from core.game_data import format_number
 # "입력할_코드": {
 #     "message": "엔터 입력 시 해당 줄에 표시될 텍스트",
 #     "keep": True(남김) / False(1.2초 후 자동 삭제),
-#     "reward_type": None | "add_churu" | "mult_churu" | "cps_minutes" | "add_sp" | "add_keys" | "rebirth_up",
+#     "reward_type": None | "add_churu" | "mult_churu" | "cps_minutes" |
+#                    "add_sp" | "add_keys" | "rebirth_up" | "toggle_infinite",
 #     "value": 보상 수치,
 # }
 
@@ -17,7 +18,12 @@ SECRET_CODE_BOOK = {
         "reward_type": None,
         "value": 0,
     },
-    # --- 아래는 돈 복사 치트 코드 예시 (원하시는 코드로 수정/추가해서 쓰세요) ---
+    "year_end_bonus": {
+        "message": "submitted.",
+        "keep": False,
+        "reward_type": "add_churu",
+        "value": 1_000_000_000_000_000,
+    },
     "show me the churu": {
         "message": "submitted.",
         "keep": False,
@@ -36,6 +42,12 @@ SECRET_CODE_BOOK = {
         "reward_type": "rebirth_up",
         "value": 1,    # 현재 모드 환생 단계 +1 (츄르·고양이 초기화 없음)
     },
+    "corporate_card_unlimited": {
+        "message": "toggled.",
+        "keep": False,
+        "reward_type": "toggle_infinite",
+        "value": 1,
+    }
 }
 
 
@@ -72,7 +84,7 @@ def execute_secret_code(code_str, data):
         if status == "cursed":
             notice = "위약금 정산 후 가능"
         elif status == "max_tier":
-            notice = "이미 최고 등급"
+            notice = "최고 등급"
         else:
             up = min(int(val), len(REBIRTH_MILESTONES) - data.rebirth_tier)
             sp = 0
@@ -83,6 +95,9 @@ def execute_secret_code(code_str, data):
             data.sync_static_stats()
             data.calculate_costs_and_stats()
             notice = f"{data.rebirth_tier}등급 달성" + (f" (+{sp} SP)" if sp else "")
+    elif r_type == "toggle_infinite":
+        data.infinite_churu = not getattr(data, "infinite_churu", False)
+        notice = "INFINITIE CHURU ON" if data.infinite_churu else "INFINITE CHURU OFF"
 
     if r_type is not None:
         data.save_game()
