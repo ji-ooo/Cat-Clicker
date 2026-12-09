@@ -43,7 +43,6 @@ class StealthScreen(tk.Frame):
             ("memo", "업무메모.txt"),
             ("shop", "장보기목록.txt"),
             ("upg", "다이소_구매목록.txt"),
-            ("mission", "스탬프_미션.txt"),
             ("skill", "역량평가표.txt"),
         ]
         self.skill_branch_map = {
@@ -72,6 +71,7 @@ class StealthScreen(tk.Frame):
         self.skill_buttons = {}
 
         self.is_rebirth_hovered = False
+        self.toggles = {"cat": False, "ach": False}
         self._last_ach_snapshot = None
 
         self._last_type_time = 0.0
@@ -173,7 +173,6 @@ class StealthScreen(tk.Frame):
         memo_page = self.pages["memo"]
         shop_page = self.pages["shop"]
         upg_page = self.pages["upg"]
-        mission_page = self.pages["mission"]
         skill_page = self.pages["skill"]
 
         def page_title(page, text, fg):
@@ -194,13 +193,20 @@ class StealthScreen(tk.Frame):
         self.fake_text.bind("<KeyRelease>", self._schedule_memo_save)
         self.fake_text.bind("<Return>", self._on_fake_text_return)
 
-        # --- [탭] 장보기목록: 고양이 영입 ---
-        page_title(shop_page, "이마트 장보기 목록", "#FF8C00")
-        cat_content = tk.Frame(shop_page, bg="#FFFFFF")
-        cat_content.pack(fill=tk.X, padx=15)
+        # --- [탭] 장보기목록: 토글 1 이마트 장보기(고양이 영입) + 토글 2 스탬프 미션(근태·업적) ---
+        cat_zone = tk.Frame(shop_page, bg="#FFFFFF")
+        cat_zone.pack(fill=tk.X, padx=15, pady=(6, 1))
+        self.btn_toggle_cat = tk.Button(
+            cat_zone, text="▶ 이마트 장보기 목록", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#FF8C00",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("cat")
+        )
+        self.btn_toggle_cat.pack(fill=tk.X)
+        self.cat_content = tk.Frame(cat_zone, bg="#FFFFFF")
         for key, cat in self.data.cats.items():
             btn = tk.Button(
-                cat_content, text=f"  [ ] {self.cat_map.get(key, cat['name'])} / {cat['cost']}",
+                self.cat_content, text=f"  [ ] {self.cat_map.get(key, cat['name'])} / {cat['cost']}",
                 font=("Malgun Gothic", 9), bg="#FFFFFF", activebackground="#FFFFFF",
                 fg="#000000", bd=0, highlightthickness=0, anchor="w", cursor="hand2",
                 command=lambda k=key: self.controller.handle_buy(k)
@@ -209,6 +215,29 @@ class StealthScreen(tk.Frame):
             btn.bind("<Button-3>", lambda event,
                      k=key: self.controller.handle_buy_ten(k))
             self.cat_buttons[key] = btn
+
+        tk.Frame(shop_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        ach_zone = tk.Frame(shop_page, bg="#FFFFFF")
+        ach_zone.pack(fill=tk.X, padx=15, pady=1)
+        self.btn_toggle_ach = tk.Button(
+            ach_zone, text="▶ 영수증 스탬프 미션", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#2E8B57",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("ach")
+        )
+        self.btn_toggle_ach.pack(fill=tk.X)
+        self.ach_content = tk.Frame(ach_zone, bg="#FFFFFF")
+        self.label_stealth_leave = tk.Label(
+            self.ach_content, text="", font=("Malgun Gothic", 9),
+            bg="#FFFFFF", fg="#666666", anchor="w"
+        )
+        self.label_stealth_leave.pack(fill=tk.X, pady=(2, 2))
+        self.ach_text = tk.Text(
+            self.ach_content, font=("Malgun Gothic", 8), bg="#FAFAFA", fg="#444444",
+            bd=0, highlightthickness=0, wrap=tk.WORD, height=9, padx=8, pady=4, cursor="arrow"
+        )
+        self.ach_text.pack(fill=tk.X, pady=(2, 4))
+        self.ach_text.config(state=tk.DISABLED)
 
         # --- [탭] 다이소 구매목록: 업그레이드 + 법카 정보 ---
         page_title(upg_page, "다이소 구매 목록", "#DC143C")
@@ -230,24 +259,6 @@ class StealthScreen(tk.Frame):
             btn.bind("<Button-3>", lambda event,
                      k=key: self.controller.handle_upgrade_corp_card(k))
             self.upg_buttons[key] = btn
-
-        # --- [탭] 스탬프 미션: 근태(출석/연차) + 업적 ---
-        self.label_stealth_leave = tk.Label(
-            mission_page, text="", font=("Malgun Gothic", 9),
-            bg="#FFFFFF", fg="#666666", anchor="w"
-        )
-        self.label_stealth_leave.pack(fill=tk.X, padx=15, pady=(6, 2))
-        self.label_ach_title = tk.Label(
-            mission_page, text="", font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF", fg="#2E8B57", anchor="w"
-        )
-        self.label_ach_title.pack(fill=tk.X, padx=15, pady=(4, 2))
-        self.ach_text = tk.Text(
-            mission_page, font=("Malgun Gothic", 8), bg="#FAFAFA", fg="#444444",
-            bd=0, highlightthickness=0, wrap=tk.WORD, padx=8, pady=4, cursor="arrow"
-        )
-        self.ach_text.pack(fill=tk.BOTH, expand=True, padx=15, pady=(0, 6))
-        self.ach_text.config(state=tk.DISABLED)
 
         # --- [탭] 역량평가표: 공용 스킬 트리 (업무 용어로 위장) ---
         self.label_skill_points = tk.Label(
@@ -303,7 +314,7 @@ class StealthScreen(tk.Frame):
         if key == "memo":
             self.fake_text.focus_set()
         if refresh:
-            if key == "mission":
+            if key == "shop" and self.toggles["ach"]:
                 self._refresh_stealth_achievements(force=True)
             self.update_ui()
 
@@ -449,13 +460,33 @@ class StealthScreen(tk.Frame):
     # 2. 노션 토글 섹션 제어
     # ==========================================
 
+    def toggle_section(self, key):
+        self.toggles[key] = not self.toggles[key]
+        is_open = self.toggles[key]
+        if key == "cat":
+            self.btn_toggle_cat.config(
+                text=f"{'▼' if is_open else '▶'} 이마트 장보기 목록")
+            if is_open:
+                self.cat_content.pack(fill=tk.X, pady=(2, 2))
+            else:
+                self.cat_content.pack_forget()
+        elif key == "ach":
+            if is_open:
+                self.ach_content.pack(fill=tk.X, pady=(2, 2))
+                self._refresh_stealth_achievements(force=True)
+            else:
+                self.ach_content.pack_forget()
+                self._refresh_stealth_achievements()
+        self.update_ui()
+
     def _refresh_stealth_achievements(self, force=False):
         done_cnt, total_cnt = len(
             self.data.unlocked_achievements), len(ACHIEVEMENTS)
-        self.label_ach_title.config(
-            text=f"영수증 스탬프 미션 ({done_cnt}/{total_cnt})")
+        arrow = "▼" if self.toggles["ach"] else "▶"
+        self.btn_toggle_ach.config(
+            text=f"{arrow} 영수증 스탬프 미션 ({done_cnt}/{total_cnt})")
 
-        if self.current_tab != "mission":
+        if self.current_tab != "shop" or not self.toggles["ach"]:
             return
 
         snapshot = (
