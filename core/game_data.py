@@ -399,6 +399,9 @@ class GameData:
     # 4. 핵심 플레이 액션 (쓰다듬기 · 영입 · 강화 · 생산 · 환생)
     # ==========================================
     def produce_churu_tick(self):
+        if getattr(self, "infinite_churu", False):
+            self.churu = float(MAX_CHURU)
+        
         is_bg_window = getattr(self, 'is_hidden', False)
         for mode_key, st in self.modes.items():
             if st.cps <= 0:
