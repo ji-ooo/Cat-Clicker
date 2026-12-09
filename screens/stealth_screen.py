@@ -10,6 +10,7 @@ from config import (
 from core.game_data import format_number
 from screens.ui_helpers import AutoResetLabel, ChuruHoverLabel
 from secret_codes import execute_secret_code
+from core.mission_system import MAX_CONCURRENT_MISSIONS
 
 
 class StealthScreen(tk.Frame):
@@ -71,7 +72,12 @@ class StealthScreen(tk.Frame):
         self.skill_buttons = {}
 
         self.is_rebirth_hovered = False
-        self.toggles = {"cat": False, "ach": False}
+        self.toggles = {"cat": False, "ach": False, "ship": False}
+        # 택배 배송 조회(비밀 작전) 상태
+        self._ship_pick_board = None      # 발송 신청 중인 의뢰 board_id
+        self._ship_pick_agents = []       # 선택한 담당자(요원) id
+        self._ship_snapshot = None
+        self._ship_timer_labels = []
         self._last_ach_snapshot = None
 
         self._last_type_time = 0.0
@@ -85,6 +91,7 @@ class StealthScreen(tk.Frame):
         # --- [영역 0] 메모장 스타일 파일 탭 바 ---
         tab_bar = tk.Frame(self, bg="#F3F3F3")
         tab_bar.pack(fill=tk.X)
+        self.tab_bar = tab_bar
         for key, title in self.TABS:
             btn = tk.Button(
                 tab_bar, text=f" {title} ", font=("Malgun Gothic", 9),
@@ -159,8 +166,8 @@ class StealthScreen(tk.Frame):
 
         # 장부 전환 = 집(노말) <-> 비밀 아지트(하드). 졸업 요원이 있을 때만 보임
         self.btn_stealth_ledger = tk.Button(
-            payback_frame, text="", font=("Malgun Gothic", 9, "bold"),
-            bg="#FFFFFF", activebackground="#F0F0F0", fg="#5B6B7A",
+            self.tab_bar, text="", font=("Malgun Gothic", 9, "bold"),
+            bg="#F3F3F3", activebackground="#E8E8E8", fg="#5B6B7A",
             bd=0, highlightthickness=0, cursor="hand2",
             command=self.on_stealth_ledger_toggle
         )
@@ -260,6 +267,25 @@ class StealthScreen(tk.Frame):
                      k=key: self.controller.handle_upgrade_corp_card(k))
             self.upg_buttons[key] = btn
 
+        # --- 다이소 탭 토글: 택배 배송 조회 (= 비밀 작전 파견/상태/수령) ---
+        self.ship_sep = tk.Frame(upg_page, height=1, bg="#E0E0E0")
+        self.ship_zone = tk.Frame(upg_page, bg="#FFFFFF")
+        self.btn_toggle_ship = tk.Button(
+            self.ship_zone, text="▶ 택배 배송 조회", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#5B6B7A",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("ship")
+        )
+        self.btn_toggle_ship.pack(fill=tk.X)
+        self.ship_content = tk.Frame(self.ship_zone, bg="#FFFFFF")
+        self.label_ship_status = AutoResetLabel(
+            self.ship_content, default_text="", default_fg="#888888", default_bg="#FFFFFF",
+            font=("Malgun Gothic", 8), anchor="w"
+        )
+        self.ship_rows = tk.Frame(self.ship_content, bg="#FFFFFF")
+        self.ship_rows.pack(fill=tk.X)
+        self.label_ship_status.pack(fill=tk.X, pady=(2, 0))
+
         # --- [탭] 역량평가표: 공용 스킬 트리 (업무 용어로 위장) ---
         self.label_skill_points = tk.Label(
             skill_page, text="", font=("Malgun Gothic", 9, "bold"),
@@ -316,6 +342,8 @@ class StealthScreen(tk.Frame):
         if refresh:
             if key == "shop" and self.toggles["ach"]:
                 self._refresh_stealth_achievements(force=True)
+            if key == "upg" and self.toggles["ship"]:
+                self._rebuild_ship(force=True)
             self.update_ui()
 
     def on_stealth_ledger_toggle(self):
@@ -470,6 +498,14 @@ class StealthScreen(tk.Frame):
                 self.cat_content.pack(fill=tk.X, pady=(2, 2))
             else:
                 self.cat_content.pack_forget()
+        elif key == "ship":
+            if is_open:
+                self.ship_content.pack(fill=tk.X, pady=(2, 2))
+                self._rebuild_ship(force=True)
+            else:
+                self.ship_content.pack_forget()
+                self._ship_pick_board = None
+                self._ship_pick_agents = []
         elif key == "ach":
             if is_open:
                 self.ach_content.pack(fill=tk.X, pady=(2, 2))
@@ -478,6 +514,138 @@ class StealthScreen(tk.Frame):
                 self.ach_content.pack_forget()
                 self._refresh_stealth_achievements()
         self.update_ui()
+
+    # ------------------------------------------
+    # 택배 배송 조회 (비밀 작전) - 다이소 탭
+    # ------------------------------------------
+    def _ship_text_btn(self, text, cmd, fg="#000000"):
+        btn = tk.Button(
+            self.ship_rows, text=text, font=("Malgun Gothic", 9), bg="#FFFFFF",
+            activebackground="#FFFFFF", fg=fg, activeforeground=fg, bd=0,
+            highlightthickness=0, anchor="w", cursor="hand2", command=cmd
+        )
+        btn.pack(fill=tk.X)
+        return btn
+
+    @staticmethod
+    def _ship_letter(idx):
+        return chr(ord("A") + idx) if idx < 26 else str(idx + 1)
+
+    def _rebuild_ship(self, force=False):
+        """택배 섹션을 다시 그린다. 진행/의뢰/선택 상태가 바뀌었을 때만."""
+        now = time.time()
+        snapshot = (
+            tuple((m.get("uid"), now >= m["end_time"]) for m in self.data.active_missions),
+            tuple(b.get("board_id") for b in self.data.mission_board),
+            self._ship_pick_board, tuple(self._ship_pick_agents), len(self.data.graduates),
+        )
+        if not force and snapshot == self._ship_snapshot:
+            return
+        self._ship_snapshot = snapshot
+        for w in self.ship_rows.winfo_children():
+            w.destroy()
+        self._ship_timer_labels = []
+
+        # 1) 배송 중 / 도착
+        for idx, m in enumerate(self.data.active_missions):
+            names = ", ".join(
+                ag["name"] for aid in m.get("agent_ids", [])
+                if (ag := self.data.get_agent_by_id(aid)))
+            if now >= m["end_time"]:
+                self._ship_text_btn(
+                    f"  [V] 택배 {self._ship_letter(idx)} 도착 ({names}) - 수령 확인",
+                    lambda uid=m["uid"]: self.on_ship_claim(uid), fg="#2E8B57")
+            else:
+                lbl = tk.Label(self.ship_rows, text="", font=("Malgun Gothic", 9),
+                               bg="#FFFFFF", fg="#555555", anchor="w")
+                lbl.pack(fill=tk.X)
+                self._ship_timer_labels.append(
+                    (m["end_time"], lbl, f"  [>] 택배 {self._ship_letter(idx)} 배송 중 ({names})"))
+        self._update_ship_timers()
+
+        # 2) 발송 대기 목록
+        can_send = len(self.data.active_missions) < MAX_CONCURRENT_MISSIONS
+        if not can_send:
+            tk.Label(self.ship_rows, text="  ※ 동시 발송 한도에 도달했습니다.", font=("Malgun Gothic", 8),
+                     bg="#FFFFFF", fg="#A0A0A0", anchor="w").pack(fill=tk.X)
+            return
+        free_agents = [ag for ag in self.data.graduates
+                       if self.data.get_agent_status(ag["id"])[0] != "mission"]
+        for idx, b in enumerate(self.data.mission_board):
+            hours = b["duration_sec"] // 3600
+            picked = (self._ship_pick_board == b["board_id"])
+            mark = "V" if picked else " "
+            self._ship_text_btn(
+                f"  [{mark}] 발송 신청: 화물 {self._ship_letter(idx)} ({hours}h)",
+                lambda bid=b["board_id"]: self.on_ship_pick_board(bid),
+                fg="#000000" if free_agents else "#A0A0A0")
+            if not picked:
+                continue
+            if not free_agents:
+                tk.Label(self.ship_rows, text="      ※ 배정 가능한 담당자가 없습니다.", font=("Malgun Gothic", 8),
+                         bg="#FFFFFF", fg="#A0A0A0", anchor="w").pack(fill=tk.X)
+                continue
+            for ag in free_agents:
+                on = ag["id"] in self._ship_pick_agents
+                tag = " (현장 겸직)" if self.data.get_agent_slot(ag["id"]) else ""
+                self._ship_text_btn(
+                    f"      [{'V' if on else ' '}] 담당자 {ag['name']}{tag}",
+                    lambda aid=ag["id"]: self.on_ship_pick_agent(aid), fg="#333333")
+            send_ok = 1 <= len(self._ship_pick_agents) <= 3
+            self._ship_text_btn(
+                f"      → 발송 요청 ({len(self._ship_pick_agents)}/3명)",
+                self.on_ship_send, fg="#4682B4" if send_ok else "#A0A0A0")
+
+    def _update_ship_timers(self):
+        now = time.time()
+        for end_time, lbl, prefix in self._ship_timer_labels:
+            rem = max(0, int(end_time - now))
+            hh, r = divmod(rem, 3600)
+            mm, ss = divmod(r, 60)
+            lbl.config(text=f"{prefix} - 도착까지 {hh:02d}:{mm:02d}:{ss:02d}")
+
+    def on_ship_pick_board(self, board_id):
+        if self._ship_pick_board == board_id:
+            self._ship_pick_board, self._ship_pick_agents = None, []
+        else:
+            self._ship_pick_board, self._ship_pick_agents = board_id, []
+        self._rebuild_ship()
+
+    def on_ship_pick_agent(self, agent_id):
+        if agent_id in self._ship_pick_agents:
+            self._ship_pick_agents.remove(agent_id)
+        elif len(self._ship_pick_agents) < 3:
+            self._ship_pick_agents.append(agent_id)
+        else:
+            self.label_ship_status.show_temp(text="※ 담당자는 최대 3명까지 배정됩니다.", fg="#B8860B", duration_ms=2500)
+        self._rebuild_ship()
+
+    def on_ship_send(self):
+        if not (1 <= len(self._ship_pick_agents) <= 3) or not self._ship_pick_board:
+            self.label_ship_status.show_temp(text="※ 담당자를 1~3명 배정해 주세요.", fg="#B8860B", duration_ms=2500)
+            return
+        res = self.data.start_squad_mission(self._ship_pick_board, list(self._ship_pick_agents))
+        msgs = {
+            "started": ("※ 발송 접수 완료.", "#2E8B57"),
+            "max_missions": ("※ 동시 발송 한도에 도달했습니다.", "#DC143C"),
+            "agent_busy": ("※ 이미 배송 중인 담당자가 있습니다.", "#DC143C"),
+        }
+        text, fg = msgs.get(res, ("※ 발송할 수 없는 화물입니다.", "#DC143C"))
+        self.label_ship_status.show_temp(text=text, fg=fg, duration_ms=2500)
+        if res == "started":
+            self._ship_pick_board, self._ship_pick_agents = None, []
+            self.controller.update_ui_display()
+        self._rebuild_ship(force=True)
+
+    def on_ship_claim(self, mission_uid):
+        res = self.data.claim_squad_mission(mission_uid)
+        if res.get("status") == "claimed":
+            self.label_ship_status.show_temp(
+                text=f"※ 수령 완료 · 정산 +{format_number(res['churu_reward'])}원",
+                fg="#2E8B57", duration_ms=4000)
+            self.controller.update_ui_display()
+            self.controller.check_and_notify_achievements()
+        self._rebuild_ship(force=True)
 
     def _refresh_stealth_achievements(self, force=False):
         done_cnt, total_cnt = len(
@@ -623,9 +791,9 @@ class StealthScreen(tk.Frame):
         if self.data.graduates:
             is_hard = (self.data.active_mode == "hard")
             self.btn_stealth_ledger.config(
-                text="[장부: 법인]" if is_hard else "[장부: 가계부]")
+                text="[H]" if is_hard else "[N]")  # 짧게: N=가계부(노말), H=법인(하드)
             if not self.btn_stealth_ledger.winfo_ismapped():
-                self.btn_stealth_ledger.pack(side=tk.RIGHT, padx=(2, 4))
+                self.btn_stealth_ledger.pack(side=tk.RIGHT, padx=(2, 8), pady=(4, 0))
         elif self.btn_stealth_ledger.winfo_ismapped():
             self.btn_stealth_ledger.pack_forget()
 
@@ -706,6 +874,23 @@ class StealthScreen(tk.Frame):
                     text=f"  [{' ' if can_buy else 'X'}] {display_name} ({upg['level']}개) / {format_number(upg['cost'])}{card_tag}",
                     fg="#000000" if can_buy else "#A0A0A0", activeforeground="#000000" if can_buy else "#A0A0A0"
                 )
+
+        if self.data.graduates:
+            if not self.ship_zone.winfo_ismapped():
+                self.ship_sep.pack(fill=tk.X, pady=3)
+                self.ship_zone.pack(fill=tk.X, padx=15, pady=1)
+            active = len(self.data.active_missions)
+            done = sum(1 for m in self.data.active_missions if time.time() >= m["end_time"])
+            arrow = "▼" if self.toggles["ship"] else "▶"
+            done_txt = f", 도착 {done}" if done else ""
+            self.btn_toggle_ship.config(
+                text=f"{arrow} 택배 배송 조회 (배송 {active}/{MAX_CONCURRENT_MISSIONS}{done_txt})")
+            if self.current_tab == "upg" and self.toggles["ship"]:
+                self._rebuild_ship()
+                self._update_ship_timers()
+        elif self.ship_zone.winfo_ismapped():
+            self.ship_sep.pack_forget()
+            self.ship_zone.pack_forget()
 
         if self.current_tab == "skill":
             self._refresh_skill_tab()
