@@ -791,7 +791,7 @@ class StealthScreen(tk.Frame):
         if self.data.graduates:
             is_hard = (self.data.active_mode == "hard")
             self.btn_stealth_ledger.config(
-                text="[장부: 법인]" if is_hard else "[장부: 가계부]")
+                text="[H]" if is_hard else "[N]")  # 짧게: N=가계부(노말), H=법인(하드)
             if not self.btn_stealth_ledger.winfo_ismapped():
                 self.btn_stealth_ledger.pack(side=tk.RIGHT, padx=(2, 8), pady=(4, 0))
         elif self.btn_stealth_ledger.winfo_ismapped():
