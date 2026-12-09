@@ -884,7 +884,7 @@ class GameData:
         squad = []
         for aid in agent_ids:
             ag = self.get_agent_by_id(aid)
-            if not ag or self.get_agent_status(aid) != "idle":
+            if not ag or self.get_agent_status(aid)[0] != "idle":
                 return "agent_busy"
             squad.append(ag)
 

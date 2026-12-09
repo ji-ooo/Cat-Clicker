@@ -929,7 +929,7 @@ class SecretMissionScreen(tk.Frame):
                     self._timer_labels.append((m["end_time"], lbl_rem))
 
         idle_agents = [ag for ag in self.data.graduates if self.data.get_agent_status(
-            ag["id"]) == "idle"]
+            ag["id"])[0] == "idle"]
         board_hdr = tk.Frame(self._body, bg="#1E222D")
         board_hdr.pack(fill=tk.X, pady=(2, 3))
 
@@ -965,7 +965,7 @@ class SecretMissionScreen(tk.Frame):
 
     def _open_squad_builder(self, mission_cfg):
         idle_agents = [ag for ag in self.data.graduates if self.data.get_agent_status(
-            ag["id"]) == "idle"]
+            ag["id"])[0] == "idle"]
         if not idle_agents:
             return
         dlg = tk.Toplevel(self)
@@ -1237,7 +1237,7 @@ class SecretMissionScreen(tk.Frame):
 
     def _on_pick_agent_for_slot(self, slot_key):
         candidates = [ag for ag in self.data.graduates if self.data.get_agent_status(
-            ag["id"]) != "mission"]
+            ag["id"])[0] != "mission"]
         if not candidates:
             messagebox.showinfo("교대 불가", "파견 중이 아닌 배치 가능 요원이 없습니다.")
             return
