@@ -332,7 +332,14 @@ class MainGameScreen(tk.Frame):
                 deployed_ag = self.data.get_agent_by_id(
                     self.data.deployed_slots.get(key))
                 short_rank = ["수습", "정예", "대장"][idx]
-                ag_label = deployed_ag["name"] if deployed_ag else "(요원 미배치)"
+                if not deployed_ag:
+                    self._cfg(self.shop_buttons[key],
+                        text=f"[{short_rank}] (요원 미배치 · 휴업) Lv.{cat['count']}\n작전 > 요원 탭에서 요원을 배치하면 다시 가동돼요",
+                        fg="#888888", activeforeground="#888888", bg="#F2F2F2", state=tk.NORMAL
+                    )
+                    continue
+                on_mission = self.data.get_agent_status(deployed_ag["id"])[0] == "mission"
+                ag_label = f"{deployed_ag['name']} (파견 중 · 생산↓)" if on_mission else deployed_ag["name"]
                 text_layout = (
                     f"[{short_rank}] {ag_label} Lv.{cat['count']} [+{format_number(real_cps)}/초{mult_txt}]\n"
                     f"{target_txt}Lv | 💰1Lv {cost_1} | 💰10Lv(우) {cost_10}"

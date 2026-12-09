@@ -440,7 +440,15 @@ class CuteCatGameApp:
             self.notify("대표 교대", "아직 졸업한 요원이 없다냥!")
             return
         self._switch_normal_screen(
-            "leader", self.leader_screen, self.leader_screen.refresh
+            "leader", self.leader_screen, self.leader_screen.open_for_leader
+        )
+
+    def show_agent_picker(self, slot_key):
+        """현장 슬롯 배치용 얼굴 카드 선택 화면 (대표 교대 화면 재사용)"""
+        if self.data.is_stealth or not self.data.graduates:
+            return
+        self._switch_normal_screen(
+            "leader", self.leader_screen, lambda: self.leader_screen.open_for_slot(slot_key)
         )
 
     def handle_apply_outfit(self, target_style):
@@ -468,6 +476,8 @@ class CuteCatGameApp:
             self.data.save_game()
         elif result == "insufficient":
             self.notify("야옹-!", "츄르가 부족하다냥! 더 많이 쓰다듬어줘!")
+        elif result == "no_agent":
+            self.notify("휴업 중", "요원이 배치되지 않은 슬롯은 휴업 중이다냥! 먼저 요원을 배치해줘!")
 
     def handle_buy_ten(self, key):
         result = self.data.buy_cat_ten(key)
@@ -480,6 +490,8 @@ class CuteCatGameApp:
             self.data.save_game()
         elif result == "insufficient":
             self.notify("야옹-!", "츄르가 부족하다냥!")
+        elif result == "no_agent":
+            self.notify("휴업 중", "요원이 배치되지 않은 슬롯은 휴업 중이다냥! 먼저 요원을 배치해줘!")
 
     def handle_upgrade_buy(self, key):
         result = self.data.buy_upgrade(key)

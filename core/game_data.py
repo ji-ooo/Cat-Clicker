@@ -17,6 +17,8 @@ from config import (
     INITIAL_LEAVE_TICKETS,
     INITIAL_UPGRADES,
     MAX_CHURU,
+    HARD_INCOME_MULT,
+    HARD_MISSION_SLOT_MULT,
     REBIRTH_MILESTONES,
     SKILL_NODE_MAP,
     STYLE_CATALOG,
@@ -378,7 +380,8 @@ class GameData:
             mult, _ = self.get_cat_milestone_info(c["count"])
             base_cps += c["count"] * c["cps"] * \
                 mult * self._get_hard_slot_agent_mult(k, m)
-        st.cps = int(base_cps * catnip_mult * rebirth_mult * prod_mult)
+        hard_mult = HARD_INCOME_MULT if m == "hard" else 1.0
+        st.cps = int(base_cps * catnip_mult * rebirth_mult * prod_mult * hard_mult)
 
         raw_upg_power = sum(
             st.upgrades[k]["level"] * st.upgrades[k].get("power_add", 0)
@@ -389,8 +392,8 @@ class GameData:
             st.upgrades["massage"]["level"]
         synergy_mult = 1.0 + \
             ((total_click_lvl // CLICK_SYNERGY_STEP) * CLICK_SYNERGY_BONUS)
-        st.click_power = int(
-            (1 + raw_upg_power) * synergy_mult * catnip_mult * rebirth_mult * click_mult)
+        st.click_power = max(1, int(
+            (1 + raw_upg_power) * synergy_mult * catnip_mult * rebirth_mult * click_mult * hard_mult))
 
     # ==========================================
     # 4. 핵심 플레이 액션 (쓰다듬기 · 영입 · 강화 · 생산 · 환생)
@@ -449,9 +452,15 @@ class GameData:
         upg = self.modes[mode or self.active_mode].upgrades.get(key)
         return bool(upg and upg.get("max_level") is not None and upg["level"] >= upg["max_level"])
 
+    def is_hard_slot_idle(self, key):
+        """하드모드에서 슬롯에 배치된 요원이 없으면 휴업 상태"""
+        return self.active_mode == "hard" and not self.get_agent_by_id(self.deployed_slots.get(key))
+
     def buy_cat(self, key):
         if not self.is_hard_slot_unlocked(key):
             return "locked"
+        if self.is_hard_slot_idle(key):
+            return "no_agent"
         cat = self.cats[key]
         if self.churu >= cat["cost"]:
             self.churu -= cat["cost"]
@@ -464,6 +473,8 @@ class GameData:
     def buy_cat_ten(self, key):
         if not self.is_hard_slot_unlocked(key):
             return "locked"
+        if self.is_hard_slot_idle(key):
+            return "no_agent"
         cat = self.cats[key]
         if self.churu >= cat["cost_ten"]:
             self.churu -= cat["cost_ten"]
@@ -790,13 +801,17 @@ class GameData:
         return int(round(base * (1.8 ** (cnt - 1))))
 
     def get_agent_status(self, agent_id):
-        for slot_key, aid in self.deployed_slots.items():
-            if aid == agent_id:
-                return "deployed", slot_key
+        # 현장 배치 요원도 작전에 파견(겸직)될 수 있으므로 파견 여부를 먼저 본다
         for m in self.active_missions:
             if agent_id in m.get("agent_ids", []):
                 return "mission", m
+        for slot_key, aid in self.deployed_slots.items():
+            if aid == agent_id:
+                return "deployed", slot_key
         return "idle", None
+
+    def get_agent_slot(self, agent_id):
+        return next((k for k, aid in self.deployed_slots.items() if aid == agent_id), None)
 
     def assign_agent_to_slot(self, slot_key, agent_id):
         if slot_key not in self.deployed_slots:
@@ -823,11 +838,14 @@ class GameData:
             return 1.0
         agent = self.get_agent_by_id(self.deployed_slots.get(cat_key))
         if not agent:
-            return 1.0
+            return 0.0  # 요원 미배치 슬롯은 휴업
         rank_mult = AGENT_RANKS[min(
             len(AGENT_RANKS) - 1, self.modes["hard"].rebirth_tier)]["mult"]
         fur_bonus, _, _ = self.get_fur_agent_info(agent.get("fur", "cheese"))
-        return round(rank_mult + fur_bonus, 2)
+        mult = rank_mult + fur_bonus
+        if any(agent["id"] in m.get("agent_ids", []) for m in self.active_missions):
+            mult *= HARD_MISSION_SLOT_MULT  # 작전 파견(겸직) 중이면 생산 감소
+        return round(mult, 2)
 
     def graduate_current_cat(self):
         if not self.can_graduate_normal():
@@ -884,7 +902,7 @@ class GameData:
         squad = []
         for aid in agent_ids:
             ag = self.get_agent_by_id(aid)
-            if not ag or self.get_agent_status(aid)[0] != "idle":
+            if not ag or self.get_agent_status(aid)[0] == "mission":
                 return "agent_busy"
             squad.append(ag)
 
@@ -894,6 +912,7 @@ class GameData:
         mission_entry = {**target_board, "uid": uuid.uuid4().hex[:8], "agent_ids": list(
             agent_ids), "start_time": now, "end_time": now + syn["final_duration"]}
         self.active_missions.append(mission_entry)
+        self.calculate_costs_and_stats("hard")  # 겸직 요원 슬롯 생산 감소 반영
         self.mission_board = [
             b for b in self.mission_board if b.get("board_id") != board_id]
         if len(self.mission_board) < 4:
@@ -911,6 +930,7 @@ class GameData:
             return {"status": "in_progress"}
 
         self.active_missions.remove(target)
+        self.calculate_costs_and_stats("hard")  # 귀환한 겸직 요원 슬롯 생산 복구
         squad = [self.get_agent_by_id(aid) for aid in target.get(
             "agent_ids", []) if self.get_agent_by_id(aid)]
         res = resolve_mission_reward(

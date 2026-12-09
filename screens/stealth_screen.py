@@ -676,6 +676,10 @@ class StealthScreen(tk.Frame):
                 btn.config(text=f"  [-] {display_name} (품절 / 입고 대기 중)",
                            fg="#C0C0C0", activeforeground="#C0C0C0")
                 continue
+            if self.data.is_hard_slot_idle(key):
+                btn.config(text=f"  [-] {display_name} (담당자 부재 / 발주 중지)",
+                           fg="#C0C0C0", activeforeground="#C0C0C0")
+                continue
             cost_1, cost_10 = format_number(
                 cat["cost"]), format_number(cat["cost_ten"])
             mult, next_target = self.data.get_cat_milestone_info(cat["count"])
