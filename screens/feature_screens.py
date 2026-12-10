@@ -979,9 +979,14 @@ class SecretMissionScreen(tk.Frame):
         dlg.grab_set()
 
         def _esc_to_stealth(event=None):
-            dlg.destroy()
+            if dlg.winfo_exists():
+                dlg.destroy()
             self.controller.activate_stealth_mode()
+            return "break"
         dlg.bind("<Escape>", _esc_to_stealth)
+        # 창이 뜨자마자 키 입력을 받도록 포커스를 가져오고, 스텔스 전환 시 같이 닫히게 등록
+        self.controller.main_screen.track_popup(dlg)
+        dlg.after(50, dlg.focus_force)
 
         tk.Label(dlg, text=f"{mission_cfg['title']} (최대 3명 선택)", font=(
             "Malgun Gothic", 10, "bold"), bg="#1E222D", fg="#FFD700").pack(pady=(10, 4))
