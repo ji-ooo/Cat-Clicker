@@ -26,6 +26,7 @@ from core.mission_system import (
 from core.vault_system import (
     AGENT_HACK_SKILLS,
     VAULT_TIERS,
+    format_vault_crate_odds,
     get_vault_tier_name,
 )
 
@@ -1221,6 +1222,9 @@ class SecretMissionScreen(tk.Frame):
         if rel:
             if rel["is_new"]:
                 msg += f"\n\n🎉 [신규 비밀 유물 발견!] {rel['name']} (Lv.1)\n🌟 최초 발견 보너스: 공용 스킬 포인트 +1 SP 획득!"
+            elif rel.get("failed"):
+                msg += (f"\n\n💨 [유물 강화 실패] {rel['name']} (Lv.{rel['lv']} 유지)"
+                        f"\n🪙 위로금: 아지트 {format_number(rel['consolation'])} 츄르")
             else:
                 msg += f"\n\n⬆️ [유물 중복 강화!] {rel['name']} → Lv.{rel['lv']} 승급!"
         messagebox.showinfo("🏺 밀수품 감정 정산 완료", msg)
@@ -1229,7 +1233,7 @@ class SecretMissionScreen(tk.Frame):
     # 5. [탭 3] 비밀 유물 도감 렌더링
     # ------------------------------------------
     def _render_relic_tab(self):
-        tk.Label(self._body, text=f"🏺 비밀 유물 도감 ({len(self.data.relics)} / {len(SECRET_RELICS)}종 발견)\n※ 최초 발견 시 +1 SP 지급 · 중복 획득 시 최대 Lv.5 승급", font=(
+        tk.Label(self._body, text=f"🏺 비밀 유물 도감 ({len(self.data.relics)} / {len(SECRET_RELICS)}종 발견)\n※ 최초 발견 시 +1 SP 지급 · 중복 획득 시 최대 Lv.5 승급 (강화 성공률 Lv.2 100% → Lv.5 40%)", font=(
             "Malgun Gothic", 8, "bold"), bg="#252B3B", fg="#FFD700", relief=tk.GROOVE, bd=1, pady=6).pack(fill=tk.X, pady=(0, 6))
 
         grid_frame = tk.Frame(self._body, bg="#1E222D")
@@ -1514,9 +1518,14 @@ class VaultScreen(tk.Frame):
                       width=10, height=2, state=tk.NORMAL if can_enter else tk.DISABLED, cursor="hand2", command=lambda k=t_key: self._on_start(k, [])).pack(side=tk.RIGHT)
 
             churu_str = format_number(self.data.get_vault_clear_reward(t_key))
-            g_txt = "보상 2배 + 희귀상자" if cfg.get("genius_crate") else "츄르 보상 2배"
-            tk.Label(card, text=f"• 기본 보상: {churu_str} 츄르  |  ⚡ 2턴 이내 성공: {g_txt}", font=(
+            is_hard = self.data.active_mode == "hard"
+            odds = format_vault_crate_odds(t_key) if is_hard else ""
+            g_odds = format_vault_crate_odds(t_key, True) if is_hard else ""
+            tk.Label(card, text=f"• 기본 보상: {churu_str} 츄르  |  ⚡ 2턴 이내 성공: 츄르 보상 2배", font=(
                 "Malgun Gothic", 8), bg="#FFFFFF", fg="#444444", anchor="w").pack(fill=tk.X, pady=(4, 0))
+            if odds or g_odds:
+                tk.Label(card, text=f"• 📦 상자 확률: {odds or '없음'}  |  ⚡ {g_odds}", font=(
+                    "Malgun Gothic", 8), bg="#FFFFFF", fg="#8B4513", anchor="w").pack(fill=tk.X)
 
     def _render_vault_lobby(self):
         has_hard = (len(self.data.graduates) > 0)
@@ -1568,7 +1577,8 @@ class VaultScreen(tk.Frame):
             reward_line = (
                 f"• 기본 보상: {churu_str} 츄르 | ⚡ 2턴 이내: 2배"
                 if is_sim else
-                f"• 기본 보상: {churu_str} 츄르 + 전설상자 | ⚡ 2턴 이내: 2배"
+                f"• 기본 보상: {churu_str} 츄르 | ⚡ 2턴 이내: 2배\n"
+                f"• 📦 상자 확률: {format_vault_crate_odds(t_key)} | ⚡ {format_vault_crate_odds(t_key, True)}"
             )
 
             tk.Label(
@@ -1729,7 +1739,7 @@ class VaultScreen(tk.Frame):
         if st == "cracked":
             self.controller.update_ui_display()
             title = "⚡ 직감 보너스! 해제 성공!!" if res["is_genius"] else "🔓 해제 성공!"
-            cr_map = {"rare": "💼 희귀 밀수 상자", "legend": "👑 전설 밀수 상자"}
+            cr_map = {"normal": "📦 일반 밀수 상자", "rare": "💼 희귀 밀수 상자", "legend": "👑 전설 밀수 상자"}
             cr_msg = f"\n• 전리품: {cr_map[res['crate']]} 1개" if res.get(
                 "crate") else ""
             messagebox.showinfo(

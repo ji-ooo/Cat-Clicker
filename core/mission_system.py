@@ -91,6 +91,11 @@ CRATE_TIERS = {
 
 APPRAISAL_SUCCESS_RATES = [0.75, 0.60, 0.45, 0.30]
 
+# 이미 가진 유물이 뽑혔을 때 현재 레벨별 강화 성공률 (Lv.1→2는 100%, Lv.4→5는 40%)
+RELIC_UPGRADE_RATES = {1: 1.00, 2: 0.80, 3: 0.60, 4: 0.40}
+# 강화 실패 시 위로금: 이번 감정 정산액의 비율
+RELIC_FAIL_CONSOLATION = 0.30
+
 
 def evaluate_agent_traits(style_dict):
     active_set = style_dict.get("set", "none")

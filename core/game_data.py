@@ -29,6 +29,8 @@ from core.mission_system import (
     AGENT_RANKS,
     APPRAISAL_SUCCESS_RATES,
     CRATE_TIERS,
+    RELIC_FAIL_CONSOLATION,
+    RELIC_UPGRADE_RATES,
     FUR_AGENT_SPECIALTIES,
     MAX_CONCURRENT_MISSIONS,
     MAX_VAULT_KEYS,
@@ -44,6 +46,7 @@ from core.vault_system import (
     evaluate_vault_guess,
     execute_agent_hack_skill,
     generate_vault_clues,
+    roll_vault_crate,
 )
 
 
@@ -1090,9 +1093,18 @@ class GameData:
                 relic_res = {
                     "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": True, "lv": 1}
             elif prev_lv < 5:
-                self.relics[picked_id] = prev_lv + 1
-                relic_res = {
-                    "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": False, "lv": prev_lv + 1}
+                # 레벨이 높을수록 강화 성공률이 낮아짐. 실패하면 위로금(정산액의 일부)만 지급
+                if random.random() < RELIC_UPGRADE_RATES.get(prev_lv, 0.0):
+                    self.relics[picked_id] = prev_lv + 1
+                    relic_res = {
+                        "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": False, "lv": prev_lv + 1}
+                else:
+                    consolation = round(payout * RELIC_FAIL_CONSOLATION, 2)
+                    self._add_churu(consolation, "hard")
+                    self.stats["total_churu"] = round(self.stats["total_churu"] + consolation, 2)
+                    relic_res = {
+                        "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": False,
+                        "lv": prev_lv, "failed": True, "consolation": consolation}
 
         self.calculate_costs_and_stats("normal")
         self.calculate_costs_and_stats("hard")
@@ -1177,8 +1189,7 @@ class GameData:
             base_churu = float(self.get_vault_clear_reward(
                 sess["tier"], target_mode))
             churu_reward = round(base_churu * (2.0 if is_genius else 1.0), 2)
-            crate_reward = (
-                cfg["genius_crate"] if is_genius else cfg["base_crate"]) if target_mode == "hard" else None
+            crate_reward = roll_vault_crate(sess["tier"], is_genius) if target_mode == "hard" else None
 
             self._add_churu(churu_reward, target_mode)
             self.stats["total_churu"] = round(
