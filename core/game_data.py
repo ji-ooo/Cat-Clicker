@@ -139,6 +139,9 @@ class GameData:
         self.skill_points = 0
         self.skill_levels = {sk_id: 0 for sk_id in SKILL_NODE_MAP}
         self.claimed_rebirth_sp_tiers = []
+        # 하드 밸런스 패치(v2) 1회 초기화 적용 여부. 새 게임은 적용할 게 없으므로 True
+        self.hard_balance_v2_applied = True
+        self.hard_reset_notice = False
         self.first_graduate_sp_claimed = False
 
         self.unlocked_achievements = set()
@@ -782,6 +785,22 @@ class GameData:
             ag = self.graduates[0]
             self.hard_leader_id = ag["id"]
         return ag
+
+    def apply_hard_balance_reset(self):
+        """하드 밸런스 패치 전 진행을 한 번만 정리한다.
+        초기화: 하드 진행(츄르·슬롯 레벨·업그레이드·하드 환생 단계·위약금) + 작전 진행(파견·의뢰판·밀수 상자·감정)
+        유지: 졸업 요원·현장 배치·대표 요원, 유물, 금고 열쇠, 스킬·SP, 하드 외형"""
+        hard = self.modes["hard"]
+        keep_name, keep_style = hard.cat_name, dict(hard.cat_style)
+        hard.reset()
+        hard.cat_name, hard.cat_style = keep_name, keep_style
+        self.active_missions = []
+        self.mission_board = generate_mission_board(4)
+        self.mystery_crates = {"normal": 0, "rare": 0, "legend": 0}
+        self.appraisal_session = None
+        self.hard_balance_v2_applied = True
+        self.hard_reset_notice = True
+        self.calculate_costs_and_stats("hard")
 
     def set_hard_leader(self, agent_id):
         ag = self.get_agent_by_id(agent_id)

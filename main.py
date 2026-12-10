@@ -88,6 +88,14 @@ class CuteCatGameApp:
         self.root.bind("<Return>", self.handle_enter_pat)
 
         self.update_ui_display()
+
+        if self.data.hard_reset_notice:
+            self.data.hard_reset_notice = False
+            self.root.after(600, lambda: self.notify(
+                "🔧 비밀 아지트 밸런스 패치",
+                "하드모드 밸런스가 바뀌어 아지트 진행을 한 번 초기화했어요.\n"
+                "• 초기화: 아지트 츄르·슬롯 레벨·업그레이드·환생 단계, 진행 중 작전·의뢰판·밀수 상자\n"
+                "• 유지: 졸업 요원·현장 배치·대표 요원, 유물, 금고 열쇠, 스킬"))
         self.update_game()
         self.track_time_and_achievements_loop()
         self.auto_save_and_tray_loop()

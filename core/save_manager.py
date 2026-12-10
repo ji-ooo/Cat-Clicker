@@ -84,6 +84,7 @@ class SaveManager:
             "relics": d.relics,
             "appraisal_session": d.appraisal_session,
             "vault_session": d.vault_session,
+            "hard_balance_v2_applied": d.hard_balance_v2_applied,
             "modes": {
                 "normal": self._serialize_mode(norm_st),
                 "hard": self._serialize_mode(d.modes["hard"]),
@@ -235,6 +236,8 @@ class SaveManager:
         bak_file = self.save_file_path + ".bak"
 
         if self._try_load_file(self.save_file_path):
+            if self.data.hard_reset_notice:
+                self.save_game(force_sync=True)  # 초기화 결과와 적용 표시를 바로 저장
             return
 
         if os.path.exists(bak_file):
@@ -346,6 +349,11 @@ class SaveManager:
                         d.modes[m_key], save_dict["modes"][m_key])
         else:
             self._deserialize_mode(d.modes["normal"], save_dict)
+
+        # 하드 밸런스 패치 이전 세이브면 하드 진행을 한 번만 초기화 (적용 여부는 세이브에 기록)
+        d.hard_balance_v2_applied = bool(save_dict.get("hard_balance_v2_applied", False))
+        if not d.hard_balance_v2_applied:
+            d.apply_hard_balance_reset()
 
         d.skill_points = int(save_dict.get("skill_points", 0))
         if isinstance(save_dict.get("skill_levels"), dict):
