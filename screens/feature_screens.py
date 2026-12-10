@@ -5,6 +5,7 @@ from tkinter import messagebox, simpledialog
 
 from cat_canvas import CatCanvas
 from relic_icons import make_relic_icon_canvas
+from screens.popups import place_popup_beside_main
 from config import (
     ACHIEVEMENTS,
     HIDDEN_ITEM_ACHIEVEMENTS,
@@ -971,7 +972,8 @@ class SecretMissionScreen(tk.Frame):
             return
         dlg = tk.Toplevel(self)
         dlg.title(f"🚀 소대 편성 - {mission_cfg['title']}")
-        dlg.geometry("440x600")
+        # 설명서 팝업처럼 메인 창 바로 옆(공간이 없으면 왼쪽)에 띄움
+        place_popup_beside_main(dlg, self.controller.root, 440, 600)
         dlg.configure(bg="#1E222D")
         dlg.transient(self.controller.root)
         dlg.grab_set()
