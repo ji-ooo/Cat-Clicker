@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog
 
 from cat_canvas import CatCanvas
+from relic_icons import make_relic_icon_canvas
 from config import (
     ACHIEVEMENTS,
     HIDDEN_ITEM_ACHIEVEMENTS,
@@ -1155,10 +1156,15 @@ class SecretMissionScreen(tk.Frame):
                 name_txt, desc_txt = "🔒 ??? [Lv.0/5]", f"{r_cfg['desc']}\n▶ 밀수 상자 정산 시 발견"
                 fg_name, fg_desc = "#718096", "#4A5568"
 
-            tk.Label(card, text=name_txt, font=("Malgun Gothic", 8, "bold"), bg=card.cget(
-                "bg"), fg=fg_name, justify=tk.CENTER).pack(pady=(0, 2))
-            tk.Label(card, text=desc_txt, font=("Malgun Gothic", 8), bg=card.cget(
-                "bg"), fg=fg_desc, justify=tk.CENTER, wraplength=180).pack()
+            # 왼쪽: 유물 도트 아이콘 (미발견이면 실루엣), 오른쪽: 이름·설명
+            make_relic_icon_canvas(card, r_id, px=3, locked=(lv == 0), bg=card.cget(
+                "bg")).pack(side=tk.LEFT, padx=(2, 6))
+            text_box = tk.Frame(card, bg=card.cget("bg"))
+            text_box.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+            tk.Label(text_box, text=name_txt, font=("Malgun Gothic", 8, "bold"), bg=card.cget(
+                "bg"), fg=fg_name, justify=tk.LEFT, anchor="w").pack(fill=tk.X, pady=(0, 2))
+            tk.Label(text_box, text=desc_txt, font=("Malgun Gothic", 8), bg=card.cget(
+                "bg"), fg=fg_desc, justify=tk.LEFT, anchor="w", wraplength=140).pack(fill=tk.X)
 
         for c in range(2):
             grid_frame.columnconfigure(c, weight=1, uniform="relic_col")
