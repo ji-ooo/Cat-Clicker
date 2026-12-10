@@ -38,7 +38,7 @@ RELIC_ICONS = {
 
     "velvet_glove": ([
         "...O.O.O....",
-        "..OROROR O..".replace(" ", "."),
+        "..OROROR.O..",
         "..ORORORORO.",
         "..ORORORORO.",
         "..ORRRRRRRO.",
@@ -98,7 +98,7 @@ RELIC_ICONS = {
 
     "catnip_crown": ([
         "............",
-        "O....O....O.".ljust(12, "."),
+        "O....O....O.",
         "OO..OYO..OO.",
         "OYO.OYO.OYO.",
         "OYYOYYYOYYO.",
