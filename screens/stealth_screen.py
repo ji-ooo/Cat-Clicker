@@ -72,7 +72,7 @@ class StealthScreen(tk.Frame):
         self.skill_buttons = {}
 
         self.is_rebirth_hovered = False
-        self.toggles = {"cat": False, "ach": False, "ship": False}
+        self.toggles = {"cat": False, "ach": False, "upg": False, "ship": False}
         # 택배 배송 조회(비밀 작전) 상태
         self._ship_pick_board = None      # 발송 신청 중인 의뢰 board_id
         self._ship_pick_agents = []       # 선택한 담당자(요원) id
@@ -247,14 +247,22 @@ class StealthScreen(tk.Frame):
         self.ach_text.config(state=tk.DISABLED)
 
         # --- [탭] 다이소 구매목록: 업그레이드 + 법카 정보 ---
-        page_title(upg_page, "다이소 구매 목록", "#DC143C")
+        upg_zone = tk.Frame(upg_page, bg="#FFFFFF")
+        upg_zone.pack(fill=tk.X, padx=15, pady=(6, 1))
+        self.btn_toggle_upg = tk.Button(
+            upg_zone, text="▶ 다이소 구매 목록", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#DC143C",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("upg")
+        )
+        self.btn_toggle_upg.pack(fill=tk.X)
+        self.upg_content = tk.Frame(upg_zone, bg="#FFFFFF")
+        upg_content = self.upg_content
         self.label_stealth_corp = tk.Label(
-            upg_page, text="", font=("Malgun Gothic", 9),
+            upg_content, text="", font=("Malgun Gothic", 9),
             bg="#FFFFFF", fg="#666666", anchor="w"
         )
-        self.label_stealth_corp.pack(fill=tk.X, padx=15, pady=(0, 4))
-        upg_content = tk.Frame(upg_page, bg="#FFFFFF")
-        upg_content.pack(fill=tk.X, padx=15)
+        self.label_stealth_corp.pack(fill=tk.X, pady=(2, 4))
         for key, upg in self.data.upgrades.items():
             btn = tk.Button(
                 upg_content, text=f"  [ ] {self.name_map.get(key, upg['name'])} / {upg['cost']}",
@@ -498,6 +506,13 @@ class StealthScreen(tk.Frame):
                 self.cat_content.pack(fill=tk.X, pady=(2, 2))
             else:
                 self.cat_content.pack_forget()
+        elif key == "upg":
+            self.btn_toggle_upg.config(
+                text=f"{'▼' if is_open else '▶'} 다이소 구매 목록")
+            if is_open:
+                self.upg_content.pack(fill=tk.X, pady=(2, 2))
+            else:
+                self.upg_content.pack_forget()
         elif key == "ship":
             if is_open:
                 self.ship_content.pack(fill=tk.X, pady=(2, 2))
