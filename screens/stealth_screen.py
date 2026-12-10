@@ -11,6 +11,7 @@ from core.game_data import format_number
 from screens.ui_helpers import AutoResetLabel, ChuruHoverLabel
 from secret_codes import execute_secret_code
 from core.mission_system import MAX_CONCURRENT_MISSIONS
+from core.vault_system import VAULT_TIERS
 
 
 class StealthScreen(tk.Frame):
@@ -41,10 +42,10 @@ class StealthScreen(tk.Frame):
 
         # 메모장 탭: 누를 게 많은 업그레이드·스킬은 별도 탭(파일)으로 분리
         self.TABS = [
-            ("memo", "업무메모.txt"),
-            ("shop", "장보기목록.txt"),
-            ("upg", "다이소_구매목록.txt"),
-            ("skill", "역량평가표.txt"),
+            ("memo", "메모.txt"),
+            ("shop", "장보기.txt"),
+            ("upg", "다이소.txt"),
+            ("work", "업무.txt"),
         ]
         self.skill_branch_map = {
             "stealth": "■ 원격·자동화 역량",
@@ -72,7 +73,12 @@ class StealthScreen(tk.Frame):
         self.skill_buttons = {}
 
         self.is_rebirth_hovered = False
-        self.toggles = {"cat": False, "ach": False, "upg": False, "ship": False}
+        self.toggles = {"cat": False, "ach": False, "upg": False, "ship": False,
+                        "skill": False, "vault": False}
+        # 보안 점검(자물쇠 게임) 상태
+        self._vault_snapshot = None
+        self._vault_abort_armed = False
+        self.vault_entry = None
         # 택배 배송 조회(비밀 작전) 상태
         self._ship_pick_board = None      # 발송 신청 중인 의뢰 board_id
         self._ship_pick_agents = []       # 선택한 담당자(요원) id
@@ -180,7 +186,7 @@ class StealthScreen(tk.Frame):
         memo_page = self.pages["memo"]
         shop_page = self.pages["shop"]
         upg_page = self.pages["upg"]
-        skill_page = self.pages["skill"]
+        skill_page = self.pages["work"]
 
         def page_title(page, text, fg):
             tk.Label(
@@ -294,34 +300,64 @@ class StealthScreen(tk.Frame):
         self.ship_rows.pack(fill=tk.X)
         self.label_ship_status.pack(fill=tk.X, pady=(2, 0))
 
-        # --- [탭] 역량평가표: 공용 스킬 트리 (업무 용어로 위장) ---
+        # --- [탭] 업무: 토글 1 역량평가표(스킬) + 토글 2 보안 점검(자물쇠 게임) ---
+        skill_zone = tk.Frame(skill_page, bg="#FFFFFF")
+        skill_zone.pack(fill=tk.X, padx=15, pady=(6, 1))
+        self.btn_toggle_skill = tk.Button(
+            skill_zone, text="▶ 역량평가표", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#4682B4",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("skill")
+        )
+        self.btn_toggle_skill.pack(fill=tk.X)
+        self.skill_content = tk.Frame(skill_zone, bg="#FFFFFF")
+        sc = self.skill_content
         self.label_skill_points = tk.Label(
-            skill_page, text="", font=("Malgun Gothic", 9, "bold"),
+            sc, text="", font=("Malgun Gothic", 9, "bold"),
             bg="#FFFFFF", fg="#4682B4", anchor="w"
         )
-        self.label_skill_points.pack(fill=tk.X, padx=15, pady=(6, 2))
+        self.label_skill_points.pack(fill=tk.X, pady=(2, 2))
         self.label_skill_status = AutoResetLabel(
-            skill_page, default_text="※ 항목별 평가 등급 입력란",
+            sc, default_text="※ 항목별 평가 등급 입력란",
             default_fg="#888888", default_bg="#FFFFFF",
             font=("Malgun Gothic", 8), anchor="w"
         )
-        self.label_skill_status.pack(fill=tk.X, padx=15, pady=(0, 4))
+        self.label_skill_status.pack(fill=tk.X, pady=(0, 4))
         for branch_key, branch in REBIRTH_SKILL_TREE.items():
             tk.Label(
-                skill_page, text=self.skill_branch_map.get(branch_key, branch["title"]),
+                sc, text=self.skill_branch_map.get(branch_key, branch["title"]),
                 font=("Malgun Gothic", 9, "bold"), bg="#FFFFFF", fg="#333333", anchor="w"
-            ).pack(fill=tk.X, padx=15, pady=(4, 0))
+            ).pack(fill=tk.X, pady=(4, 0))
             for sk in branch["skills"]:
                 btn = tk.Button(
-                    skill_page, text="", font=("Malgun Gothic", 9),
+                    sc, text="", font=("Malgun Gothic", 9),
                     bg="#FFFFFF", activebackground="#FFFFFF", fg="#000000",
                     bd=0, highlightthickness=0, anchor="w", cursor="hand2",
                     command=lambda sid=sk["id"]: self.on_stealth_skill_click(sid)
                 )
-                btn.pack(fill=tk.X, padx=15, pady=0)
+                btn.pack(fill=tk.X, pady=0)
                 btn.bind("<Enter>", lambda e, d=sk["desc"]: self.label_skill_status.show_temp(
                     text=f"※ {d}", fg="#555555", duration_ms=4000))
                 self.skill_buttons[sk["id"]] = btn
+
+        tk.Frame(skill_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
+        vault_zone = tk.Frame(skill_page, bg="#FFFFFF")
+        vault_zone.pack(fill=tk.X, padx=15, pady=1)
+        self.btn_toggle_vault = tk.Button(
+            vault_zone, text="▶ 보안 점검", font=("Malgun Gothic", 9, "bold"),
+            bg="#FFFFFF", activebackground="#F8F8F8", fg="#8B4513",
+            bd=0, highlightthickness=0, anchor="w", cursor="hand2",
+            command=lambda: self.toggle_section("vault")
+        )
+        self.btn_toggle_vault.pack(fill=tk.X)
+        self.vault_content = tk.Frame(vault_zone, bg="#FFFFFF")
+        self.vault_rows = tk.Frame(self.vault_content, bg="#FFFFFF")
+        self.vault_rows.pack(fill=tk.X)
+        self.label_vault_status = AutoResetLabel(
+            self.vault_content, default_text="", default_fg="#888888", default_bg="#FFFFFF",
+            font=("Malgun Gothic", 8), anchor="w"
+        )
+        self.label_vault_status.pack(fill=tk.X, pady=(2, 0))
 
         self.select_tab("memo", refresh=False)
 
@@ -352,6 +388,8 @@ class StealthScreen(tk.Frame):
                 self._refresh_stealth_achievements(force=True)
             if key == "upg" and self.toggles["ship"]:
                 self._rebuild_ship(force=True)
+            if key == "work" and self.toggles["vault"]:
+                self._rebuild_vault(force=True)
             self.update_ui()
 
     def on_stealth_ledger_toggle(self):
@@ -513,6 +551,21 @@ class StealthScreen(tk.Frame):
                 self.upg_content.pack(fill=tk.X, pady=(2, 2))
             else:
                 self.upg_content.pack_forget()
+        elif key == "skill":
+            self.btn_toggle_skill.config(text=f"{'▼' if is_open else '▶'} 역량평가표")
+            if is_open:
+                self.skill_content.pack(fill=tk.X, pady=(2, 2))
+                self._refresh_skill_tab()
+            else:
+                self.skill_content.pack_forget()
+        elif key == "vault":
+            self.btn_toggle_vault.config(text=f"{'▼' if is_open else '▶'} 보안 점검")
+            if is_open:
+                self.vault_content.pack(fill=tk.X, pady=(2, 2))
+                self._rebuild_vault(force=True)
+            else:
+                self.vault_content.pack_forget()
+                self._vault_abort_armed = False
         elif key == "ship":
             if is_open:
                 self.ship_content.pack(fill=tk.X, pady=(2, 2))
@@ -661,6 +714,191 @@ class StealthScreen(tk.Frame):
             self.controller.update_ui_display()
             self.controller.check_and_notify_achievements()
         self._rebuild_ship(force=True)
+
+    # ------------------------------------------
+    # 보안 점검 (자물쇠 게임) - 업무 탭
+    # ------------------------------------------
+    VAULT_ALIAS = {
+        "sim": "테스트 계정",
+        "standard": "간식함 계정",
+        "core_sim": "서버 모의 점검",
+        "core": "코어 서버 계정",
+    }
+
+    def _vault_label(self, text, fg="#333333", bold=False, size=9):
+        lbl = tk.Label(self.vault_rows, text=text, font=("Malgun Gothic", size, "bold" if bold else "normal"),
+                       bg="#FFFFFF", fg=fg, anchor="w", justify=tk.LEFT, wraplength=420)
+        lbl.pack(fill=tk.X)
+        return lbl
+
+    def _vault_btn(self, parent, text, cmd, fg="#000000", side=None, bold=False):
+        btn = tk.Button(parent, text=text, font=("Malgun Gothic", 9, "bold" if bold else "normal"),
+                        bg="#FFFFFF", activebackground="#F0F0F0", fg=fg, activeforeground=fg,
+                        bd=0, highlightthickness=0, anchor="w", cursor="hand2", command=cmd)
+        if side:
+            btn.pack(side=side, padx=(0, 4))
+        else:
+            btn.pack(fill=tk.X)
+        return btn
+
+    def _rebuild_vault(self, force=False):
+        sess = self.data.vault_session
+        snapshot = (
+            None if not sess else (sess["tier"], sess["turn"], len(sess.get("history", [])),
+                                   tuple(sorted(sess.get("memo_marks", {}).items()))),
+            self.data.vault_keys, self.data.core_keys, len(self.data.graduates), self._vault_abort_armed,
+        )
+        if not force and snapshot == self._vault_snapshot:
+            return
+        self._vault_snapshot = snapshot
+        typed = self.vault_entry.get() if (self.vault_entry and sess) else ""
+        for w in self.vault_rows.winfo_children():
+            w.destroy()
+        self.vault_entry = None
+        if sess:
+            self._render_vault_active(sess, typed)
+        else:
+            self._render_vault_lobby()
+
+    def _render_vault_lobby(self):
+        self._vault_label(
+            f"계정 비밀번호 재설정 대상 선택  (인증 토큰 {self.data.vault_keys}개 · 코어 토큰 {self.data.core_keys}개)",
+            fg="#8B4513", bold=True)
+        has_hard = len(self.data.graduates) > 0
+        for tier, cfg in VAULT_TIERS.items():
+            if cfg.get("hard_only") and not has_hard:
+                continue
+            is_core = cfg.get("key_type") == "core"
+            have = self.data.core_keys if is_core else self.data.vault_keys
+            ok = have >= cfg["key_cost"]
+            token = "코어 토큰" if is_core else "토큰"
+            cost_txt = f"{token} {cfg['key_cost']}" if cfg["key_cost"] else "무료"
+            self._vault_btn(
+                self.vault_rows,
+                f"  [{' ' if ok else 'X'}] {self.VAULT_ALIAS.get(tier, tier)} ({cfg['digits']}자리 · 시도 {cfg['max_turns']}회) - {cost_txt}",
+                lambda t=tier: self.on_vault_start(t), fg="#000000" if ok else "#A0A0A0")
+
+    def _render_vault_active(self, sess, typed=""):
+        n = sess["digits"]
+        rem = sess["max_turns"] - sess["turn"]
+        name = self.VAULT_ALIAS.get(sess["tier"], sess["tier"])
+        self._vault_label(f"대상: {name} ({n}자리 · 중복 없음)   남은 시도 {rem}/{sess['max_turns']}",
+                          fg="#8B4513", bold=True)
+
+        self._vault_label("■ 비밀번호 정책 안내", fg="#333333", bold=True)
+        clues = sess["all_clues"][:sess["unlocked_clues"]] + sess.get("skill_logs", [])
+        for c in clues:
+            self._vault_label(f"  {c}", fg="#555555", size=8)
+
+        if sess.get("history"):
+            self._vault_label("■ 변경 이력", fg="#333333", bold=True)
+            for h in sess["history"]:
+                digits = " ".join(map(str, h["digits"]))
+                self._vault_label(f"  {h['turn']}차  {digits}   → 자리 일치 {h['sync']} / 포함 {h['exist']}",
+                                  fg="#555555", size=8)
+
+        # 숫자 메모: 클릭할 때마다 (표시 없음 → 제외 → 확정 → 표시 없음)
+        memo_row = tk.Frame(self.vault_rows, bg="#FFFFFF")
+        memo_row.pack(fill=tk.X, pady=(4, 0))
+        tk.Label(memo_row, text="메모:", font=("Malgun Gothic", 8), bg="#FFFFFF", fg="#888888").pack(side=tk.LEFT)
+        marks = sess.get("memo_marks", {})
+        for dgt in range(10):
+            mk = marks.get(str(dgt))
+            fg = "#C8C8C8" if mk == "no" else ("#2E8B57" if mk == "yes" else "#333333")
+            self._vault_btn(memo_row, f"{'·' if mk == 'no' else ''}{dgt}{'✓' if mk == 'yes' else ''}",
+                            lambda d=str(dgt): self.on_vault_memo(d), fg=fg, side=tk.LEFT, bold=(mk == "yes"))
+
+        input_row = tk.Frame(self.vault_rows, bg="#FFFFFF")
+        input_row.pack(fill=tk.X, pady=(4, 0))
+        tk.Label(input_row, text="새 비밀번호:", font=("Malgun Gothic", 9), bg="#FFFFFF", fg="#333333").pack(side=tk.LEFT)
+        self.vault_entry = tk.Entry(input_row, width=8, font=("Malgun Gothic", 10), bd=1, relief=tk.SOLID)
+        self.vault_entry.pack(side=tk.LEFT, padx=(4, 6))
+        if typed:
+            self.vault_entry.insert(0, typed)
+        self.vault_entry.bind("<Return>", lambda e: (self.on_vault_submit(), "break")[1])
+        self._vault_btn(input_row, "[적용]", self.on_vault_submit, fg="#4682B4", side=tk.LEFT, bold=True)
+        abort_txt = "[정말 취소? 토큰 미반환]" if self._vault_abort_armed else "[점검 취소]"
+        self._vault_btn(input_row, abort_txt, self.on_vault_abort,
+                        fg="#DC143C" if self._vault_abort_armed else "#888888", side=tk.RIGHT)
+
+    def on_vault_start(self, tier):
+        res = self.data.start_vault_session(tier, []).get("status")
+        msgs = {
+            "no_keys": ("※ 인증 토큰이 부족합니다.", "#DC143C"),
+            "hard_only": ("※ 아직 접근 권한이 없는 계정입니다.", "#DC143C"),
+            "invalid": ("※ 이미 진행 중인 점검이 있습니다.", "#B8860B"),
+        }
+        if res == "started":
+            self.label_vault_status.show_temp(text="※ 재설정 절차를 시작합니다.", fg="#2E8B57", duration_ms=2000)
+            self.controller.update_ui_display()
+        else:
+            text, fg = msgs.get(res, ("※ 시작할 수 없는 계정입니다.", "#DC143C"))
+            self.label_vault_status.show_temp(text=text, fg=fg, duration_ms=2500)
+        self._rebuild_vault(force=True)
+
+    def on_vault_memo(self, digit_str):
+        sess = self.data.vault_session
+        if not sess:
+            return
+        marks = sess.setdefault("memo_marks", {})
+        cur = marks.get(digit_str)
+        nxt = "no" if cur is None else ("yes" if cur == "no" else None)
+        if nxt is None:
+            marks.pop(digit_str, None)
+        else:
+            marks[digit_str] = nxt
+        self._rebuild_vault(force=True)
+
+    def on_vault_submit(self):
+        sess = self.data.vault_session
+        if not sess or not self.vault_entry:
+            return
+        raw = self.vault_entry.get().strip().replace(" ", "")
+        n = sess["digits"]
+        if len(raw) != n or not raw.isdigit() or len(set(raw)) != n:
+            self.label_vault_status.show_temp(text=f"※ 중복 없는 {n}자리 숫자를 입력해 주세요.",
+                                              fg="#B8860B", duration_ms=2500)
+            return
+        self._vault_abort_armed = False
+        res = self.data.submit_vault_guess([int(ch) for ch in raw])
+        st = res.get("status")
+        if st == "cracked":
+            crate_map = {"normal": "일반", "rare": "희귀", "legend": "전설"}
+            crate = f" · 보관함 {crate_map.get(res['crate'], '')} 상자 +1" if res.get("crate") else ""
+            bonus = " (조기 완료 가산)" if res.get("is_genius") else ""
+            self.label_vault_status.show_temp(
+                text=f"※ 변경 완료 {res['turn']}차{bonus} · 정산 +{format_number(res['churu'])}원{crate}",
+                fg="#2E8B57", duration_ms=6000)
+            self.controller.update_ui_display()
+            self.controller.check_and_notify_achievements()
+        elif st == "failed":
+            self.label_vault_status.show_temp(
+                text=f"※ 변경 실패 · 기존 비밀번호: {res['answer']}", fg="#DC143C", duration_ms=6000)
+            self.controller.update_ui_display()
+        elif st == "continue":
+            self.label_vault_status.show_temp(
+                text=f"※ 불일치 · 자리 일치 {res['sync']} / 포함 {res['exist']}", fg="#555555", duration_ms=3000)
+        self._rebuild_vault(force=True)
+
+    def on_vault_abort(self):
+        if not self.data.vault_session:
+            return
+        if not self._vault_abort_armed:
+            self._vault_abort_armed = True
+            self._rebuild_vault(force=True)
+            self.after(3000, self._disarm_vault_abort)
+            return
+        self._vault_abort_armed = False
+        self.data.vault_session = None
+        self.data.save_game()
+        self.label_vault_status.show_temp(text="※ 점검을 취소했습니다.", fg="#888888", duration_ms=2500)
+        self.controller.update_ui_display()
+        self._rebuild_vault(force=True)
+
+    def _disarm_vault_abort(self):
+        if self._vault_abort_armed:
+            self._vault_abort_armed = False
+            self._rebuild_vault(force=True)
 
     def _refresh_stealth_achievements(self, force=False):
         done_cnt, total_cnt = len(
@@ -907,8 +1145,11 @@ class StealthScreen(tk.Frame):
             self.ship_sep.pack_forget()
             self.ship_zone.pack_forget()
 
-        if self.current_tab == "skill":
-            self._refresh_skill_tab()
+        if self.current_tab == "work":
+            if self.toggles["skill"]:
+                self._refresh_skill_tab()
+            if self.toggles["vault"]:
+                self._rebuild_vault()
 
         if getattr(self.data, "pending_offline_reward", None):
             sec = self.data.pending_offline_reward["seconds"]
