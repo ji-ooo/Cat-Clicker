@@ -1133,9 +1133,9 @@ class GameData:
             return {"status": "too_many_agents"}
 
         allow_skill = cfg.get("allow_skill", False)
-        valid_ids = [
+        valid_ids = list(dict.fromkeys(
             aid for aid in support_ids if self.get_agent_by_id(aid) is not None
-        ] if (allow_skill and len(self.graduates) > 0) else []
+        )) if (allow_skill and len(self.graduates) > 0) else []  # 같은 요원 중복 선택 방지
 
         if is_core:
             self.core_keys -= cfg["key_cost"]

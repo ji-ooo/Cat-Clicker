@@ -191,9 +191,11 @@ def execute_agent_hack_skill(session, agent):
         if session["unlocked_clues"] >= len(session["all_clues"]):
             return {"status": "no_more_clues"}
         new_clue = session["all_clues"][session["unlocked_clues"]]
+        # 다음 비밀 메모를 미리 공개 (공개 메모 목록에 바로 추가되므로 skill_logs에 같은 줄을 또 넣지 않음)
         session["unlocked_clues"] += 1
         session["ep"] -= sk_cfg["cost"]
-        session["skill_logs"].append(new_clue)
+        session["skill_logs"].append(
+            f"• [오라클 역산] {session['unlocked_clues']}번째 비밀 메모를 미리 해독했습니다.")
         return {"status": "ok", "msg": new_clue}
 
     elif spec == "🧭 탐험":

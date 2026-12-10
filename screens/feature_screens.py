@@ -1706,6 +1706,12 @@ class VaultScreen(tk.Frame):
             messagebox.showwarning("스캔 실패", "직전 입력에 찰칵(정위치)한 숫자가 없습니다!")
         elif status == "no_more_clues":
             messagebox.showinfo("해독 완료", "이미 모든 비밀 쪽지가 공개되었습니다!")
+        elif status == "no_ep":
+            messagebox.showinfo("EP 부족", "남은 EP가 부족해서 스킬을 쓸 수 없습니다!")
+        elif status == "no_candidates":
+            messagebox.showinfo("소거 완료", "더 지울 수 있는 오답 숫자가 없습니다!")
+        else:
+            self.refresh()  # 그 밖의 경우에도 버튼 상태를 최신으로
 
     def _on_submit(self):
         sess = self.data.vault_session
