@@ -20,6 +20,7 @@ class MainGameScreen(tk.Frame):
 
         self.shop_buttons = {}
         self._manual_win = None
+        self._tracked_popups = []  # 스텔스 전환 시 함께 닫을 팝업들 (소대 편성 창 등)
 
         self.create_widgets()
 
@@ -192,9 +193,18 @@ class MainGameScreen(tk.Frame):
             return
         self._manual_win = ManualPopup(self, self.controller)
 
+    def track_popup(self, win):
+        """스텔스 전환 때 같이 닫히도록 팝업을 등록"""
+        self._tracked_popups = [w for w in self._tracked_popups if w.winfo_exists()]
+        self._tracked_popups.append(win)
+
     def close_all_popups(self):
         if self._manual_win and self._manual_win.winfo_exists():
             self._manual_win.destroy()
+        for win in self._tracked_popups:
+            if win.winfo_exists():
+                win.destroy()
+        self._tracked_popups = []
 
     # ==========================================
     # 3. UI 실시간 갱신 & 모드 테마 동기화
