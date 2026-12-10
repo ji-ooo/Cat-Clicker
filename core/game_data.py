@@ -1232,12 +1232,16 @@ class GameData:
         return res
 
     def _get_vault_ref_churu(self, mode=None):
-        st = self.modes[mode or self.active_mode]
+        m = mode or self.active_mode
+        st = self.modes[m]
         tier = st.rebirth_tier
         if tier <= 0:
-            return REBIRTH_MILESTONES[0]["req_churu"]
-        idx = min(tier - 1, len(REBIRTH_MILESTONES) - 1)
-        return REBIRTH_MILESTONES[idx]["req_churu"]
+            ref = REBIRTH_MILESTONES[0]["req_churu"]
+        else:
+            idx = min(tier - 1, len(REBIRTH_MILESTONES) - 1)
+            ref = REBIRTH_MILESTONES[idx]["req_churu"]
+        # 하드는 수입이 HARD_INCOME_MULT배라서 열쇠 가격·금고 보상 기준도 같은 배율로 맞춤
+        return ref * HARD_INCOME_MULT if m == "hard" else ref
 
     def get_vault_key_price(self, key_type="vault", mode=None):
         ref = self._get_vault_ref_churu(mode)
