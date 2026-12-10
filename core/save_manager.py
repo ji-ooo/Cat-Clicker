@@ -45,6 +45,8 @@ class SaveManager:
             "is_cursed": st.is_cursed,
             "cats_count": {k: v["count"] for k, v in st.cats.items()},
             "upgrades_level": {k: v["level"] for k, v in st.upgrades.items()},
+            "vault_keys": st.vault_keys,
+            "core_keys": st.core_keys,
         }
 
     def _deserialize_mode(self, st, src):
@@ -54,6 +56,8 @@ class SaveManager:
         st.churu = min(float(MAX_CHURU), float(src.get("churu", 0.0)))
         st.rebirth_tier = src.get("rebirth_tier", 0)
         st.is_cursed = bool(src.get("is_cursed", False))
+        st.vault_keys = int(src.get("vault_keys", 0))
+        st.core_keys = int(src.get("core_keys", 0))
 
         cats_data = src.get("cats_count") or src.get("cats") or {}
         for key, count in cats_data.items():
@@ -79,8 +83,6 @@ class SaveManager:
             "active_missions": d.active_missions,
             "mission_board": d.mission_board,
             "mystery_crates": d.mystery_crates,
-            "vault_keys": d.vault_keys,
-            "core_keys": d.core_keys,
             "relics": d.relics,
             "appraisal_session": d.appraisal_session,
             "vault_session": d.vault_session,
@@ -327,9 +329,6 @@ class SaveManager:
                 d.mystery_crates[k] = int(
                     save_dict["mystery_crates"].get(k, 0))
 
-        d.vault_keys = int(save_dict.get("vault_keys", 0))
-        d.core_keys = int(save_dict.get("core_keys", 0))
-
         if isinstance(save_dict.get("relics"), dict):
             d.relics = {k: int(v)
                         for k, v in save_dict["relics"].items() if int(v) > 0}
@@ -349,6 +348,12 @@ class SaveManager:
                         d.modes[m_key], save_dict["modes"][m_key])
         else:
             self._deserialize_mode(d.modes["normal"], save_dict)
+
+        # 열쇠가 공용이던 예전 세이브: 최상위 열쇠 개수를 노말 쪽으로 옮김
+        normal_src = (save_dict.get("modes") or {}).get("normal", {}) if isinstance(save_dict.get("modes"), dict) else {}
+        if "vault_keys" not in normal_src and "vault_keys" in save_dict:
+            d.modes["normal"].vault_keys = int(save_dict.get("vault_keys", 0))
+            d.modes["normal"].core_keys = int(save_dict.get("core_keys", 0))
 
         # 하드 밸런스 패치 이전 세이브면 하드 진행을 한 번만 초기화 (적용 여부는 세이브에 기록)
         d.hard_balance_v2_applied = bool(save_dict.get("hard_balance_v2_applied", False))
