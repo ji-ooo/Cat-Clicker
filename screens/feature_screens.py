@@ -5,6 +5,7 @@ from tkinter import messagebox, simpledialog
 
 from cat_canvas import CatCanvas
 from relic_icons import make_relic_icon_canvas
+from screens.popups import place_popup_beside_main
 from config import (
     ACHIEVEMENTS,
     HIDDEN_ITEM_ACHIEVEMENTS,
@@ -971,61 +972,141 @@ class SecretMissionScreen(tk.Frame):
             return
         dlg = tk.Toplevel(self)
         dlg.title(f"🚀 소대 편성 - {mission_cfg['title']}")
-        dlg.geometry("400x480")
+        # 설명서 팝업처럼 메인 창 바로 옆(공간이 없으면 왼쪽)에 띄움
+        place_popup_beside_main(dlg, self.controller.root, 440, 600)
         dlg.configure(bg="#1E222D")
         dlg.transient(self.controller.root)
         dlg.grab_set()
 
+        def _esc_to_stealth(event=None):
+            dlg.destroy()
+            self.controller.activate_stealth_mode()
+        dlg.bind("<Escape>", _esc_to_stealth)
+
         tk.Label(dlg, text=f"{mission_cfg['title']} (최대 3명 선택)", font=(
-            "Malgun Gothic", 10, "bold"), bg="#1E222D", fg="#FFD700").pack(pady=(10, 2))
-        tk.Label(dlg, text=f"요구: {mission_cfg['req_specialty']} | 추천: {mission_cfg['req_synergy_label']}", font=(
-            "Malgun Gothic", 8), bg="#1E222D", fg="#90CDF4").pack(pady=(0, 6))
+            "Malgun Gothic", 10, "bold"), bg="#1E222D", fg="#FFD700").pack(pady=(10, 4))
+
+        # 의뢰 요구 조건 칩
+        req_row = tk.Frame(dlg, bg="#1E222D")
+        req_row.pack(pady=(0, 6))
+        self._chip(req_row, f"🎯 요구 특기: {mission_cfg['req_specialty']}", "#2F855A", "#F0FFF4")
+        self._chip(req_row, f"🤝 추천 조합: {mission_cfg['req_synergy_label']}", "#2B6CB0", "#EBF8FF")
+        self._chip(req_row, f"⏱ 기본 {mission_cfg['duration_sec'] // 60}분", "#4A5568", "#EDF2F7")
 
         preview_lbl = tk.Label(dlg, text="", font=("Malgun Gothic", 8, "bold"), bg="#252B3B",
-                               fg="#68D391", relief=tk.GROOVE, bd=1, padx=8, pady=6, justify=tk.LEFT)
+                               fg="#68D391", relief=tk.GROOVE, bd=1, padx=8, pady=6, justify=tk.LEFT, anchor="w")
         preview_lbl.pack(fill=tk.X, padx=14, pady=(0, 6))
 
-        list_frame = tk.Frame(dlg, bg="#1E222D")
-        list_frame.pack(fill=tk.BOTH, expand=True, padx=14, pady=2)
-        vars_map = {}
+        # 요원 카드 목록 (스크롤)
+        wrap = tk.Frame(dlg, bg="#1E222D")
+        wrap.pack(fill=tk.BOTH, expand=True, padx=14, pady=2)
+        cv = tk.Canvas(wrap, bg="#1E222D", highlightthickness=0)
+        sb = tk.Scrollbar(wrap, orient=tk.VERTICAL, command=cv.yview)
+        list_frame = tk.Frame(cv, bg="#1E222D")
+        list_frame.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+        win = cv.create_window((0, 0), window=list_frame, anchor="nw")
+        cv.bind("<Configure>", lambda e: cv.itemconfigure(win, width=e.width))
+        cv.configure(yscrollcommand=sb.set)
+        cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        sb.pack(side=tk.RIGHT, fill=tk.Y)
+        dlg.bind("<MouseWheel>", lambda e: cv.yview_scroll(int(-e.delta / 120), "units"))
+
+        selected_ids = []
+        cards = {}
         speed_bonus = self.data.get_relic_bonuses()["mission_speed"]
         rel_mult = 1.0 + self.data.get_relic_bonuses()["mission_reward"]
+        fur_names = {k: v[0] for k, v in STYLE_CATALOG["fur"].items()}
+
+        def _paint_card(aid):
+            card, widgets = cards[aid]
+            on = aid in selected_ids
+            bg = "#3B3260" if on else "#282E3D"
+            card.config(bg=bg, highlightbackground="#FFD700" if on else "#3A4256")
+            for w in widgets:
+                try:
+                    w.config(bg=bg)
+                except tk.TclError:
+                    pass
 
         def _update_preview():
-            selected = [ag for ag in idle_agents if vars_map[ag["id"]].get()]
-            if len(selected) > 3:
-                messagebox.showwarning(
-                    "인원 초과", "소대는 최대 3명까지만 편성할 수 있습니다!", parent=dlg)
-                return False
+            selected = [ag for ag in idle_agents if ag["id"] in selected_ids]
             syn = preview_squad_synergy(mission_cfg, selected, speed_bonus)
             est = format_number(max(
                 10, self.data.modes["hard"].cps) * 60 * mission_cfg["cps_minutes"] * syn["reward_mult"] * rel_mult)
             tags_txt = "\n".join(
                 f" · {t}" for t in syn["synergy_tags"]) if syn["synergy_tags"] else " · 발동된 시너지 없음"
             preview_lbl.config(
-                text=f"등급: [{syn['grade']}] | 보상 x{syn['reward_mult']:.2f}배 ({est} 츄르) | 소요: {syn['final_duration'] // 60}분\n{tags_txt}")
-            btn_launch.config(state=tk.NORMAL if 1 <= len(
-                selected) <= 3 else tk.DISABLED)
-            return True
+                text=f"등급 [{syn['grade']}]  |  보상 x{syn['reward_mult']:.2f} ({est} 츄르)  |  소요 {syn['final_duration'] // 60}분\n"
+                     f"편성 {len(selected)}/3명\n{tags_txt}")
+            btn_launch.config(state=tk.NORMAL if 1 <= len(selected) <= 3 else tk.DISABLED)
+
+        def _toggle(aid):
+            if aid in selected_ids:
+                selected_ids.remove(aid)
+            elif len(selected_ids) >= 3:
+                messagebox.showwarning(
+                    "인원 초과", "소대는 최대 3명까지만 편성할 수 있습니다!", parent=dlg)
+                return
+            else:
+                selected_ids.append(aid)
+            _paint_card(aid)
+            _update_preview()
 
         for ag in idle_agents:
             tr = evaluate_agent_traits(ag.get("style", {}))
-            v = tk.BooleanVar(value=False)
-            vars_map[ag["id"]] = v
-            slot_tag = " | 🏢현장 겸직(생산↓)" if self.data.get_agent_slot(ag["id"]) else ""
-            tk.Checkbutton(
-                list_frame, text=f"{ag['name']} | {tr['specialty']} | [{tr['pat_env']}] -{int(round((tr['pat_cut'] + tr['hat_cut']) * 100))}%{slot_tag}",
-                variable=v, font=("Malgun Gothic", 8, "bold"), bg="#282E3D", fg="#F0F4F8", selectcolor="#1E222D",
-                activebackground="#282E3D", activeforeground="#FFD700", anchor="w", padx=8, pady=4, cursor="hand2",
-                command=lambda var=v: (_update_preview() or (
-                    var.set(False), _update_preview()))
-            ).pack(fill=tk.X, pady=2)
+            aid = ag["id"]
+            card = tk.Frame(list_frame, bg="#282E3D", highlightthickness=2,
+                            highlightbackground="#3A4256", cursor="hand2")
+            card.pack(fill=tk.X, pady=3)
+            widgets = []
+
+            mini = CatCanvas(card, width=72, height=56, bg="#141824")
+            try:
+                mini.customize(**ag.get("style", {}))
+            except (ValueError, KeyError):
+                pass
+            LeaderSelectScreen._center_mini_cat(mini, 72, 56, max_scale=0.35)
+            mini.pack(side=tk.LEFT, padx=6, pady=6)
+
+            info = tk.Frame(card, bg="#282E3D")
+            info.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, pady=6)
+            widgets.append(info)
+
+            name_row = tk.Frame(info, bg="#282E3D")
+            name_row.pack(fill=tk.X)
+            widgets.append(name_row)
+            name_lbl = tk.Label(name_row, text=ag["name"], font=("Malgun Gothic", 9, "bold"),
+                                bg="#282E3D", fg="#F0F4F8", anchor="w")
+            name_lbl.pack(side=tk.LEFT)
+            widgets.append(name_lbl)
+            if self.data.get_agent_slot(aid):
+                self._chip(name_row, "🏢 현장 겸직 · 생산↓", "#744210", "#FEFCBF", side=tk.LEFT, padx=(6, 0))
+
+            chip_row = tk.Frame(info, bg="#282E3D")
+            chip_row.pack(fill=tk.X, pady=(3, 0))
+            widgets.append(chip_row)
+            spec_ok = tr["specialty"] == mission_cfg["req_specialty"]
+            self._chip(chip_row, f"{'✔ ' if spec_ok else ''}{tr['specialty']}",
+                       "#2F855A" if spec_ok else "#4A5568", "#F0FFF4" if spec_ok else "#E2E8F0", side=tk.LEFT)
+            self._chip(chip_row, f"🎨 {fur_names.get(tr['fur'], tr['fur'])}", "#553C9A", "#FAF5FF",
+                       side=tk.LEFT, padx=(4, 0))
+            cut = int(round((tr["pat_cut"] + tr["hat_cut"]) * 100))
+            self._chip(chip_row, f"⏱ -{cut}%", "#2B6CB0", "#EBF8FF", side=tk.LEFT, padx=(4, 0))
+
+            env_lbl = tk.Label(info, text=f"[{tr['pat_env']}] {tr['hat_desc']}", font=("Malgun Gothic", 7),
+                               bg="#282E3D", fg="#A0AEC0", anchor="w")
+            env_lbl.pack(fill=tk.X, pady=(3, 0))
+            widgets.append(env_lbl)
+
+            cards[aid] = (card, widgets)
+            for w in [card, mini, info, name_row, name_lbl, chip_row, env_lbl] + list(chip_row.winfo_children()) + list(name_row.winfo_children()):
+                w.bind("<Button-1>", lambda e, a=aid: _toggle(a))
 
         btn_row = tk.Frame(dlg, bg="#1E222D")
         btn_row.pack(fill=tk.X, padx=14, pady=(6, 12))
 
         def _launch():
-            if self.data.start_squad_mission(mission_cfg["board_id"], [aid for aid, var in vars_map.items() if var.get()]) == "started":
+            if self.data.start_squad_mission(mission_cfg["board_id"], list(selected_ids)) == "started":
                 dlg.destroy()
                 self.controller.update_ui_display()
                 self.refresh()
@@ -1036,6 +1117,14 @@ class SecretMissionScreen(tk.Frame):
         tk.Button(btn_row, text="취소", font=("Malgun Gothic", 9, "bold"), bg="#4A5568", fg="#FFFFFF",
                   width=9, height=2, cursor="hand2", command=dlg.destroy).pack(side=tk.RIGHT)
         _update_preview()
+
+    @staticmethod
+    def _chip(parent, text, bg, fg, side=tk.LEFT, padx=(0, 4)):
+        """작은 둥근 배지 느낌의 라벨"""
+        lbl = tk.Label(parent, text=f" {text} ", font=("Malgun Gothic", 7, "bold"),
+                       bg=bg, fg=fg, bd=0, padx=3, pady=1)
+        lbl.pack(side=side, padx=padx)
+        return lbl
 
     def _on_refresh_board(self, cost):
         if self.data.modes["hard"].churu < cost:
