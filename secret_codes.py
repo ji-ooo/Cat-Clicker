@@ -1,4 +1,5 @@
 # secret_codes.py
+import time
 from config import REBIRTH_MILESTONES
 from core.game_data import format_number
 
@@ -47,7 +48,13 @@ SECRET_CODE_BOOK = {
         "keep": False,
         "reward_type": "toggle_infinite",
         "value": 1,
-    }
+    },
+    "express_delivery": {
+        "message": "delivered.",
+        "keep": False,
+        "reward_type": "finish_missions",
+        "value": 1,    # 진행 중인 비밀 작전(택배)을 전부 즉시 도착 처리 (보상은 수령 시 지급)
+    },
 }
 
 
@@ -95,6 +102,14 @@ def execute_secret_code(code_str, data):
             data.sync_static_stats()
             data.calculate_costs_and_stats()
             notice = f"{data.rebirth_tier}등급 달성" + (f" (+{sp} SP)" if sp else "")
+    elif r_type == "finish_missions":
+        now = time.time()
+        cnt = 0
+        for m in data.active_missions:
+            if m["end_time"] > now:
+                m["end_time"] = now
+                cnt += 1
+        notice = f"택배 {cnt}건 즉시 도착" if cnt else "배송 중인 택배 없음"
     elif r_type == "toggle_infinite":
         data.infinite_churu = not getattr(data, "infinite_churu", False)
         notice = "INFINITIE CHURU ON" if data.infinite_churu else "INFINITE CHURU OFF"
