@@ -13,8 +13,6 @@ VAULT_TIERS = {
         "digits": 4,
         "max_turns": 5,
         "cps_mins": 10,
-        "base_crate": None,
-        "genius_crate": None,
         "color": "#90CDF4",
     },
     "standard": {
@@ -27,8 +25,6 @@ VAULT_TIERS = {
         "digits": 4,
         "max_turns": 5,
         "cps_mins": 180,
-        "base_crate": None,
-        "genius_crate": "rare",
         "color": "#68D391",
     },
     "core_sim": {
@@ -41,8 +37,6 @@ VAULT_TIERS = {
         "digits": 5,
         "max_turns": 6,
         "cps_mins": 135,
-        "base_crate": None,
-        "genius_crate": None,
         "color": "#90CDF4",
     },
     "core": {
@@ -55,8 +49,6 @@ VAULT_TIERS = {
         "digits": 5,
         "max_turns": 5,
         "cps_mins": 480,
-        "base_crate": "legend",
-        "genius_crate": "legend",
         "color": "#FFD700",
     },
 }
@@ -83,6 +75,42 @@ AGENT_HACK_SKILLS = {
         "desc": "남은 시도 기회 +1턴 긴급 연장",
     },
 }
+
+
+# 금고 클리어 시 밀수 상자 드롭 확률 (하드 모드에서만). 한 번 굴려서 최대 1개.
+# 열쇠를 살 수 있게 바뀌어서 확정 지급 대신 낮은 확률로 차등 지급
+VAULT_CRATE_DROPS = {
+    "standard": {
+        "base":   {"normal": 0.12, "rare": 0.03, "legend": 0.00},
+        "genius": {"normal": 0.20, "rare": 0.08, "legend": 0.01},
+    },
+    "core": {
+        "base":   {"normal": 0.20, "rare": 0.10, "legend": 0.04},
+        "genius": {"normal": 0.20, "rare": 0.18, "legend": 0.10},
+    },
+}
+
+
+def roll_vault_crate(tier_key, is_genius):
+    """금고 클리어 상자 추첨. 등급 키("normal"/"rare"/"legend") 또는 None"""
+    table = VAULT_CRATE_DROPS.get(tier_key, {}).get("genius" if is_genius else "base")
+    if not table:
+        return None
+    r = random.random()
+    acc = 0.0
+    for crate in ("legend", "rare", "normal"):
+        acc += table.get(crate, 0.0)
+        if r < acc:
+            return crate
+    return None
+
+
+def format_vault_crate_odds(tier_key, is_genius=False):
+    """로비 표시용: '전설 4% · 희귀 10% · 일반 20%' (없으면 빈 문자열)"""
+    table = VAULT_CRATE_DROPS.get(tier_key, {}).get("genius" if is_genius else "base", {})
+    names = {"legend": "전설", "rare": "희귀", "normal": "일반"}
+    parts = [f"{names[k]} {round(table[k] * 100)}%" for k in ("legend", "rare", "normal") if table.get(k)]
+    return " · ".join(parts)
 
 
 def get_vault_tier_name(tier_key, mode="normal"):
