@@ -237,7 +237,7 @@ class MainGameScreen(tk.Frame):
             )
             fx_on = self.data.transition_fx_enabled
             self._cfg(self.btn_fx_toggle, text="🎬 연출 ON" if fx_on else "🎬 연출 OFF",
-                      fg="#5C3317" if fx_on else "#999999")
+                      fg=("#F0F4F8" if is_hard else "#5C3317") if fx_on else ("#718096" if is_hard else "#999999"))
             if not self.mode_row.winfo_ismapped():
                 self.mode_row.pack(
                     pady=(2, 2), after=self.label_leave_info)
@@ -398,6 +398,10 @@ class MainGameScreen(tk.Frame):
         self.label_tip.configure(bg=bg, fg="#FC8181" if is_hard else "#FF0000")
 
         self.label_cat_name.master.configure(bg=bg)
+        self.mode_row.configure(bg=bg)  # 이동 버튼과 연출 버튼 사이 빈칸도 테마 색으로
+        self.btn_fx_toggle.configure(
+            bg="#2D3748" if is_hard else "#EDE7DA",
+            activebackground="#4A5568" if is_hard else "#E0D8C8")
         self.sub_menu_frame.configure(bg=bg)
         self.label_cat_name.configure(bg=bg, fg=fg_main)
         self.btn_rebirth.master.configure(bg=bg)
