@@ -985,13 +985,14 @@ class GameData:
 
         bonus_lines = []
         keys_gained = res.get("vault_keys_gained", 0)
+        hard = self.modes["hard"]  # 작전 보상 열쇠는 수령한 모드와 상관없이 항상 하드(아지트) 열쇠
         if keys_gained > 0:
-            addable = min(keys_gained, MAX_VAULT_KEYS - self.vault_keys)
+            addable = min(keys_gained, MAX_VAULT_KEYS - hard.vault_keys)
             overflow = keys_gained - addable
             if addable > 0:
-                self.vault_keys += addable
+                hard.vault_keys += addable
                 bonus_lines.append(
-                    f"• 🔑 간식함/금고 열쇠 +{addable}개 확보! (보유: {self.vault_keys}/{MAX_VAULT_KEYS}개)"
+                    f"• 🔑 아지트 금고 열쇠 +{addable}개 확보! (보유: {hard.vault_keys}/{MAX_VAULT_KEYS}개)"
                 )
             if overflow > 0:
                 self.mystery_crates["rare"] = self.mystery_crates.get(

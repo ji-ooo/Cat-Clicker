@@ -285,7 +285,7 @@ class CuteCatGameApp:
             lines.append("🎟️ [임시 행운의 룰렛권] 추가 획득! (한도 초과분 — 게임 종료 시 소멸!)")
 
         if daily_bonus.get("got_vault_key"):
-            lines.append(f"🔑 [간식함 열쇠] +1개 발견! (보유: {self.data.vault_keys}개)")
+            lines.append(f"🔑 [간식함 열쇠] +1개 발견! (집 열쇠 보유: {self.data.modes['normal'].vault_keys}개)")
         return lines
 
     def deactivate_stealth_mode(self, event=None):

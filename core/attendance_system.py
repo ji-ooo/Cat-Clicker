@@ -51,8 +51,9 @@ class AttendanceSystem:
                 gacha_state = d._grant_special_ticket("gacha")
 
         got_vault_key = False
-        if d.vault_keys < MAX_VAULT_KEYS and random.random() < 0.15:
-            d.vault_keys += 1
+        normal = d.modes["normal"]  # 출석 보너스 열쇠는 출석 시점 모드와 상관없이 항상 노말(집) 열쇠
+        if normal.vault_keys < MAX_VAULT_KEYS and random.random() < 0.15:
+            normal.vault_keys += 1
             got_vault_key = True
 
         return {
