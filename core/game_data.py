@@ -73,6 +73,9 @@ class ModeState:
 
     def __init__(self, mode_name="normal"):
         self.mode_name = mode_name
+        # 금고 열쇠는 모드별로 따로 보관 (졸업·밸런스 초기화(reset)에도 유지되도록 reset 밖에 둠)
+        self.vault_keys = 0
+        self.core_keys = 0
         self.reset()
 
     def reset(self):
@@ -130,8 +133,6 @@ class GameData:
         self.mission_board = generate_mission_board(4)
 
         self.mystery_crates = {"normal": 0, "rare": 0, "legend": 0}
-        self.vault_keys = 0
-        self.core_keys = 0
         self.relics = {}
         self.appraisal_session = None
         self.vault_session = None
@@ -786,6 +787,25 @@ class GameData:
             self.hard_leader_id = ag["id"]
         return ag
 
+    # 금고 열쇠는 모드별 보관. 기존 코드가 data.vault_keys / data.core_keys로 쓰던 것은
+    # 지금 모드의 열쇠를 가리키도록 속성으로 연결 (열쇠 가격·보상이 모드별로 달라서
+    # 하드에서 싸게 사서 노말에서 쓰는 식의 차익을 막기 위함)
+    @property
+    def vault_keys(self):
+        return self.modes[self.active_mode].vault_keys
+
+    @vault_keys.setter
+    def vault_keys(self, value):
+        self.modes[self.active_mode].vault_keys = int(value)
+
+    @property
+    def core_keys(self):
+        return self.modes[self.active_mode].core_keys
+
+    @core_keys.setter
+    def core_keys(self, value):
+        self.modes[self.active_mode].core_keys = int(value)
+
     def apply_hard_balance_reset(self):
         """하드 밸런스 패치 전 진행을 한 번만 정리한다.
         초기화: 하드 진행(츄르·슬롯 레벨·업그레이드·하드 환생 단계·위약금) + 작전 진행(파견·의뢰판·밀수 상자·감정)
@@ -1232,12 +1252,16 @@ class GameData:
         return res
 
     def _get_vault_ref_churu(self, mode=None):
-        st = self.modes[mode or self.active_mode]
+        m = mode or self.active_mode
+        st = self.modes[m]
         tier = st.rebirth_tier
         if tier <= 0:
-            return REBIRTH_MILESTONES[0]["req_churu"]
-        idx = min(tier - 1, len(REBIRTH_MILESTONES) - 1)
-        return REBIRTH_MILESTONES[idx]["req_churu"]
+            ref = REBIRTH_MILESTONES[0]["req_churu"]
+        else:
+            idx = min(tier - 1, len(REBIRTH_MILESTONES) - 1)
+            ref = REBIRTH_MILESTONES[idx]["req_churu"]
+        # 하드는 수입이 HARD_INCOME_MULT배라서 열쇠 가격·금고 보상 기준도 같은 배율로 맞춤
+        return ref * HARD_INCOME_MULT if m == "hard" else ref
 
     def get_vault_key_price(self, key_type="vault", mode=None):
         ref = self._get_vault_ref_churu(mode)
