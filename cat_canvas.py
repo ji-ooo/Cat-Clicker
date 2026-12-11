@@ -649,6 +649,53 @@ class CatCanvas(tk.Canvas):
 
         self.after(1900, _finish)
 
+    def play_mode_transition(self, to_hard, on_complete=None):
+        """집(노말) ↔ 비밀 아지트(하드) 이동 연출. 아지트로 갈 땐 지직거리는 접속 연출,
+        집으로 돌아올 땐 통신을 끊고 따뜻하게 귀가하는 연출"""
+        orig_bg = self.cget("bg")
+        if to_hard:
+            steps = [
+                (0,   "#141824", "📡 아지트 주파수 탐색 중...", "#00F5D4", 6),
+                (220, "#FF2A55", "⚡ 신호 동기화...", "#FFFFFF", -6),
+                (380, "#111118", "⚡ 보안 채널 우회...", "#FF3B5C", 5),
+                (560, "#1A1F2E", "🌙 말랑 비밀 아지트 접속 완료", "#FFD700", 0),
+            ]
+            line_col, total = "#252B3B", 1150
+        else:
+            steps = [
+                (0,   "#1A1F2E", "📴 아지트 통신 종료 중...", "#A0AEC0", 3),
+                (260, "#3A3A48", "🔒 비밀 통로 봉인...", "#E2E8F0", -3),
+                (520, "#F3E3C3", "🚶 집으로 가는 중...", "#8B5A2B", 0),
+                (760, "#FFF8DC", "🏠 집에 도착했다냥!", "#5C3317", 0),
+            ]
+            line_col, total = "#E8DCC0", 1250
+
+        def _frame(bg_col, msg, fg_col, jitter_x):
+            self.configure(bg=bg_col)
+            self.delete("fx")
+            if jitter_x:
+                self.move(tk.ALL, jitter_x, 0)
+            for y in range(10, 210, 14):
+                self.create_line(0, y, 300, y, fill=line_col, tags="fx")
+            # 어두운 배경에선 어두운 상자, 밝은 배경(귀가 후반)에선 밝은 상자로 글자 대비 유지
+            dark_bg = bg_col.lower() in ("#141824", "#ff2a55", "#111118", "#1a1f2e", "#3a3a48")
+            self.create_rectangle(18, 82, 282, 128, fill="#0D1017" if dark_bg else "#FFFDF5",
+                                  outline=fg_col, width=2, tags="fx")
+            self.create_text(150, 105, text=msg, font=("Malgun Gothic", 10, "bold"),
+                             fill=fg_col, tags="fx")
+
+        for delay, bg_c, msg, fg_c, jx in steps:
+            self.after(delay, lambda b=bg_c, m=msg, f=fg_c, j=jx: _frame(b, m, f, j))
+
+        def _finish():
+            self.delete("fx")
+            self.configure(bg=orig_bg)
+            self.draw_ugly_cat()
+            if on_complete:
+                on_complete()
+
+        self.after(total, _finish)
+
 
 if __name__ == "__main__":
     root = tk.Tk()
