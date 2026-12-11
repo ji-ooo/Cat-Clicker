@@ -87,6 +87,7 @@ class SaveManager:
             "appraisal_session": d.appraisal_session,
             "vault_session": d.vault_session,
             "hard_balance_v2_applied": d.hard_balance_v2_applied,
+            "transition_fx_enabled": d.transition_fx_enabled,
             "modes": {
                 "normal": self._serialize_mode(norm_st),
                 "hard": self._serialize_mode(d.modes["hard"]),
@@ -357,6 +358,7 @@ class SaveManager:
 
         # 하드 밸런스 패치 이전 세이브면 하드 진행을 한 번만 초기화 (적용 여부는 세이브에 기록)
         d.hard_balance_v2_applied = bool(save_dict.get("hard_balance_v2_applied", False))
+        d.transition_fx_enabled = bool(save_dict.get("transition_fx_enabled", True))
         if not d.hard_balance_v2_applied:
             d.apply_hard_balance_reset()
 

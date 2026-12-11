@@ -146,6 +146,8 @@ class GameData:
         # 하드 밸런스 패치(v2) 1회 초기화 적용 여부. 새 게임은 적용할 게 없으므로 True
         self.hard_balance_v2_applied = True
         self.hard_reset_notice = False
+        # 화면 전환 연출(졸업 지직 연출, 아지트 입장/귀가 연출) 표시 여부
+        self.transition_fx_enabled = True
         self.first_graduate_sp_claimed = False
 
         self.unlocked_achievements = set()

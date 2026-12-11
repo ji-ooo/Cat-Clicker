@@ -52,14 +52,24 @@ class MainGameScreen(tk.Frame):
         )
         self.label_leave_info.pack(pady=(0, 1))
 
+        # 모드 이동 버튼 + 화면 전환 연출 켜기/끄기 버튼을 한 줄에
+        self.mode_row = tk.Frame(self, bg=self.controller.bg_color)
         self.btn_switch_mode = tk.Button(
-            self, text="🌙 말랑 비밀 아지트로 이동",
+            self.mode_row, text="🌙 말랑 비밀 아지트로 이동",
             font=("Malgun Gothic", 9, "bold"),
             bg="#2F4F4F", fg="#FFD700",
             activebackground="#1C3030", activeforeground="#FFD700",
             relief=tk.GROOVE, cursor="hand2",
             command=self.controller.handle_switch_mode,
         )
+        self.btn_switch_mode.pack(side=tk.LEFT)
+        self.btn_fx_toggle = tk.Button(
+            self.mode_row, text="🎬 연출 ON", font=("Malgun Gothic", 8, "bold"),
+            bg="#EDE7DA", fg="#5C3317", activebackground="#E0D8C8",
+            relief=tk.GROOVE, cursor="hand2",
+            command=self.controller.toggle_transition_fx,
+        )
+        self.btn_fx_toggle.pack(side=tk.LEFT, padx=(4, 0), fill=tk.Y)
 
         # --- [영역 2] 고양이 이름 & 기능 서브 메뉴 바 ---
         name_frame = tk.Frame(self, bg=self.controller.bg_color)
@@ -225,11 +235,14 @@ class MainGameScreen(tk.Frame):
                 bg="#4A5568" if is_hard else "#2F4F4F",
                 fg="#FFFFFF" if is_hard else "#FFD700",
             )
-            if not self.btn_switch_mode.winfo_ismapped():
-                self.btn_switch_mode.pack(
+            fx_on = self.data.transition_fx_enabled
+            self._cfg(self.btn_fx_toggle, text="🎬 연출 ON" if fx_on else "🎬 연출 OFF",
+                      fg="#5C3317" if fx_on else "#999999")
+            if not self.mode_row.winfo_ismapped():
+                self.mode_row.pack(
                     pady=(2, 2), after=self.label_leave_info)
-        elif self.btn_switch_mode.winfo_ismapped():
-            self.btn_switch_mode.pack_forget()
+        elif self.mode_row.winfo_ismapped():
+            self.mode_row.pack_forget()
 
         if is_hard and len(self.data.graduates) > 0:
             leader = self.data.get_hard_leader()

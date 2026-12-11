@@ -558,12 +558,30 @@ class CuteCatGameApp:
             self.notify("츄르 부족", f"보석금 납부에 {bail_str} 츄르가 필요하다냥!")
 
     def handle_switch_mode(self):
-        if self.data.is_stealth:
+        if self.data.is_stealth or getattr(self, "_mode_fx_running", False):
             return
-        if self.data.switch_mode():
-            self.main_screen.cat_canvas.customize(**self.data.cat_style)
-            self.show_main_screen()
-            self.update_ui_display()
+
+        def _do_switch():
+            self._mode_fx_running = False
+            self.main_screen.btn_switch_mode.config(state=tk.NORMAL)
+            if self.data.switch_mode():
+                self.main_screen.cat_canvas.customize(**self.data.cat_style)
+                self.show_main_screen()
+                self.update_ui_display()
+
+        if self.data.transition_fx_enabled and not getattr(self.data, "is_hidden", False):
+            # 이동 연출을 보여준 뒤 실제 모드 전환 (연출 중 중복 클릭 방지)
+            self._mode_fx_running = True
+            self.main_screen.btn_switch_mode.config(state=tk.DISABLED)
+            to_hard = (self.data.active_mode == "normal")
+            self.main_screen.cat_canvas.play_mode_transition(to_hard, on_complete=_do_switch)
+        else:
+            _do_switch()
+
+    def toggle_transition_fx(self):
+        self.data.transition_fx_enabled = not self.data.transition_fx_enabled
+        self.data.save_game()
+        self.update_ui_display()
 
     def handle_rebirth(self):
         if self.data.can_graduate_normal():
@@ -674,7 +692,8 @@ class CuteCatGameApp:
                     f"• {slot_notice}{sp_notice}"
                 )
 
-        if not self.data.is_stealth and not getattr(self.data, "is_hidden", False):
+        if (self.data.transition_fx_enabled and not self.data.is_stealth
+                and not getattr(self.data, "is_hidden", False)):
             self.main_screen.btn_rebirth.config(
                 text="📡 비밀 통신 수신 중...", state=tk.DISABLED, bg="#141824"
             )
