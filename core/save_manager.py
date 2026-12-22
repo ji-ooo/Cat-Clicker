@@ -11,6 +11,7 @@ from config import (
     MAX_LEAVE_TICKETS,
     INITIAL_LEAVE_TICKETS,
     FIRST_GRADUATE_SP_REWARD,
+    SKILL_NODE_MAP,
 )
 
 
@@ -87,6 +88,7 @@ class SaveManager:
             "appraisal_session": d.appraisal_session,
             "vault_session": d.vault_session,
             "hard_balance_v2_applied": d.hard_balance_v2_applied,
+            "skill_rework_v1_applied": d.skill_rework_v1_applied,
             "transition_fx_enabled": d.transition_fx_enabled,
             "modes": {
                 "normal": self._serialize_mode(norm_st),
@@ -239,7 +241,7 @@ class SaveManager:
         bak_file = self.save_file_path + ".bak"
 
         if self._try_load_file(self.save_file_path):
-            if self.data.hard_reset_notice:
+            if self.data.hard_reset_notice or self.data.skill_rework_refund:
                 self.save_game(force_sync=True)  # 초기화 결과와 적용 표시를 바로 저장
             return
 
@@ -363,10 +365,14 @@ class SaveManager:
             d.apply_hard_balance_reset()
 
         d.skill_points = int(save_dict.get("skill_points", 0))
-        if isinstance(save_dict.get("skill_levels"), dict):
+        # 스킬 개편 이전 세이브면 투자한 SP를 한 번만 전액 환급 (적용 여부는 세이브에 기록)
+        d.skill_rework_v1_applied = bool(save_dict.get("skill_rework_v1_applied", False))
+        if not d.skill_rework_v1_applied:
+            d.apply_skill_rework_refund(save_dict.get("skill_levels"))
+        elif isinstance(save_dict.get("skill_levels"), dict):
             for k, v in save_dict["skill_levels"].items():
                 if k in d.skill_levels:
-                    d.skill_levels[k] = int(v)
+                    d.skill_levels[k] = max(0, min(int(v), SKILL_NODE_MAP[k]["max_lv"]))
         d.claimed_rebirth_sp_tiers = list(
             save_dict.get("claimed_rebirth_sp_tiers", []))
         d.first_graduate_sp_claimed = bool(

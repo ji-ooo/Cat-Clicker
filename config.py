@@ -394,46 +394,59 @@ def format_achievement_reward(ach, short=False):
 FIRST_GRADUATE_SP_REWARD = 3
 
 # 구조: 계열키 -> 계열명, 설명, 스킬 목록(티어 1 -> 4 선행 조건 연결)
+# costs : 레벨별 필요 SP (갈수록 비싸짐) / values : 레벨별 누적 효과 (갈수록 많이 오름)
+# fmt   : 화면 표시 형식 (pct: +12% / pctp: +5%p / minus: -3% / hours: +1시간)
+SKILL_COSTS_T1 = [1, 1, 1, 2, 2]
+SKILL_COSTS_T2 = [1, 1, 2, 2, 3]
+SKILL_COSTS_T3 = [2, 2, 3, 3, 4]
+SKILL_COSTS_T4 = [3, 3, 4, 5, 5]
+
+# 비활성 모드(지금 플레이하지 않는 집/아지트) 백그라운드 생산 효율 (기존 기본 50% + 스킬 → 75% 고정)
+INACTIVE_MODE_EFF = 0.75
+
+# 작전 보상 열쇠가 보유 한도를 넘으면 넘친 1개당 하드 열쇠 가격의 이 비율만큼 츄르로 환급
+KEY_OVERFLOW_REFUND_RATIO = 0.50
+
 REBIRTH_SKILL_TREE = {
-    "stealth": {
-        "title": "💼 잠입 / 방치",
-        "desc": "스텔스·트레이·비활성 백그라운드 자동 생산 극대화",
+    "system": {
+        "title": "⚙️ 운영 / 시스템",
+        "desc": "금고·파견·유물 등 시스템 보상 강화 및 전체 생산량 증가",
         "skills": [
             {
-                "id": "st_dual_sync",
-                "name": "이중 작전 지휘",
-                "max_lv": 5,
-                "cost": 1,
+                "id": "sy_vault_bonus",
+                "name": "금고 보상 보너스",
                 "req": None,
-                "per_lv": 0.10,
-                "desc": "비활성 모드 백그라운드 효율 +10%/Lv (기본 50% → 최대 100%)",
+                "costs": SKILL_COSTS_T1,
+                "values": [0.06, 0.15, 0.27, 0.42, 0.60],
+                "fmt": "pct",
+                "desc": "금고 클리어 츄르 보상 증가 (최대 +60%)",
             },
             {
-                "id": "st_stealth_cap",
-                "name": "초월 위장술",
-                "max_lv": 5,
-                "cost": 1,
-                "req": ("st_dual_sync", 2),
-                "per_lv": 0.05,
-                "desc": "스텔스 효율 +5%/Lv (기본 100% 한도 돌파 가능)",
+                "id": "sy_fast_dispatch",
+                "name": "신속 파견",
+                "req": ("sy_vault_bonus", 2),
+                "costs": SKILL_COSTS_T2,
+                "values": [0.03, 0.06, 0.11, 0.17, 0.25],
+                "fmt": "minus",
+                "desc": "비밀 작전 소요 시간 감소 (최대 -25%)",
             },
             {
-                "id": "st_tray_cap",
-                "name": "무인 자동화 공장",
-                "max_lv": 5,
-                "cost": 2,
-                "req": ("st_stealth_cap", 2),
-                "per_lv": 0.05,
-                "desc": "트레이 숨김 효율 +5%/Lv (기본 100% 한도 돌파 가능)",
+                "id": "sy_relic_lab",
+                "name": "유물 연구소",
+                "req": ("sy_fast_dispatch", 2),
+                "costs": SKILL_COSTS_T3,
+                "values": [0.02, 0.05, 0.09, 0.14, 0.20],
+                "fmt": "pctp",
+                "desc": "유물 강화 성공률 증가 (최대 +20%p)",
             },
             {
                 "id": "st_overdrive",
                 "name": "그림자 배당금",
-                "max_lv": 5,
-                "cost": 3,
-                "req": ("st_tray_cap", 2),
-                "per_lv": 0.15,
-                "desc": "노말·하드 전체 초당 생산량(CPS) +15%/Lv",
+                "req": ("sy_relic_lab", 2),
+                "costs": SKILL_COSTS_T4,
+                "values": [0.09, 0.22, 0.40, 0.63, 0.90],
+                "fmt": "pct",
+                "desc": "노말·하드 전체 초당 생산량(CPS) 증가 (최대 +90%)",
             },
         ],
     },
@@ -444,38 +457,38 @@ REBIRTH_SKILL_TREE = {
             {
                 "id": "ac_power",
                 "name": "황금 젤리 손길",
-                "max_lv": 5,
-                "cost": 1,
                 "req": None,
-                "per_lv": 0.20,
-                "desc": "최종 클릭 파워 +20%/Lv",
+                "costs": SKILL_COSTS_T1,
+                "values": [0.12, 0.30, 0.54, 0.84, 1.20],
+                "fmt": "pct",
+                "desc": "최종 클릭 파워 증가 (최대 +120%)",
             },
             {
                 "id": "ac_discount",
                 "name": "단골 집사 협상",
-                "max_lv": 5,
-                "cost": 1,
                 "req": ("ac_power", 2),
-                "per_lv": 0.04,
-                "desc": "고양이 및 아지트 요원 영입 비용 -4%/Lv (최대 -20%)",
+                "costs": SKILL_COSTS_T2,
+                "values": [0.02, 0.05, 0.09, 0.14, 0.20],
+                "fmt": "minus",
+                "desc": "고양이 및 아지트 요원 영입 비용 감소 (최대 -20%)",
             },
             {
                 "id": "ac_cps_link",
                 "name": "박자 맞추기",
-                "max_lv": 5,
-                "cost": 2,
                 "req": ("ac_discount", 2),
-                "per_lv": 0.02,
-                "desc": "쓰다듬을 때마다 현재 CPS의 2%/Lv 만큼 추가 츄르 획득",
+                "costs": SKILL_COSTS_T3,
+                "values": [0.01, 0.03, 0.05, 0.08, 0.12],
+                "fmt": "pct",
+                "desc": "쓰다듬을 때마다 현재 CPS의 일정 비율만큼 추가 츄르 (최대 12%)",
             },
             {
                 "id": "ac_crit",
                 "name": "초집중 궁극의 쓰다듬기",
-                "max_lv": 5,
-                "cost": 3,
                 "req": ("ac_cps_link", 2),
-                "per_lv": 0.03,
-                "desc": "클릭 시 3%/Lv 확률로 5배 크리티컬 츄르 획득",
+                "costs": SKILL_COSTS_T4,
+                "values": [0.02, 0.04, 0.08, 0.12, 0.18],
+                "fmt": "pct",
+                "desc": "클릭 시 일정 확률로 5배 크리티컬 츄르 (최대 18%)",
             },
         ],
     },
@@ -486,42 +499,68 @@ REBIRTH_SKILL_TREE = {
             {
                 "id": "ga_payout",
                 "name": "황금 룰렛 개조",
-                "max_lv": 5,
-                "cost": 1,
                 "req": None,
-                "per_lv": 0.08,
-                "desc": "가챠 대박(3배)·성공(1.5배) 배당률 +8%p/Lv",
+                "costs": SKILL_COSTS_T1,
+                "values": [0.05, 0.12, 0.22, 0.34, 0.48],
+                "fmt": "pctp",
+                "desc": "가챠 대박(3배)·성공(1.5배) 배당률 증가 (최대 +48%p)",
             },
             {
                 "id": "ga_shield",
                 "name": "리스크 헷징",
-                "max_lv": 5,
-                "cost": 1,
                 "req": ("ga_payout", 2),
-                "per_lv": 0.15,
-                "desc": "고액 베팅 시 극악 페널티 발동 확률 15%/Lv 감소 (최대 -75%)",
+                "costs": SKILL_COSTS_T2,
+                "values": [0.10, 0.20, 0.35, 0.55, 0.75],
+                "fmt": "minus",
+                "desc": "고액 베팅 시 극악 페널티 발동 확률 감소 (최대 -75%)",
             },
             {
                 "id": "ga_offline_cap",
                 "name": "대형 츄르 창고",
-                "max_lv": 4,
-                "cost": 2,
                 "req": ("ga_shield", 2),
-                "per_lv": 1.0,
-                "desc": "부재중 오프라인 보상 최대 누적 시간 +1시간/Lv (8h → 12h)",
+                "costs": SKILL_COSTS_T3[:4],
+                "values": [1.0, 2.0, 3.0, 4.0],
+                "fmt": "hours",
+                "desc": "부재중 오프라인 보상 최대 누적 시간 증가 (8h → 12h)",
             },
             {
                 "id": "ga_daily_boost",
                 "name": "VIP 보급 계약",
-                "max_lv": 5,
-                "cost": 3,
                 "req": ("ga_offline_cap", 2),
-                "per_lv": 0.20,
-                "desc": "일일 출석 간식비 보상 +20%/Lv",
+                "costs": SKILL_COSTS_T4,
+                "values": [0.12, 0.30, 0.54, 0.84, 1.20],
+                "fmt": "pct",
+                "desc": "일일 출석 간식비 보상 증가 (최대 +120%)",
             },
         ],
     },
 }
+
+for _branch in REBIRTH_SKILL_TREE.values():
+    for _sk in _branch["skills"]:
+        _sk["max_lv"] = len(_sk["costs"])
+
+# 스킬 개편(레벨별 비용) 이전 세이브의 레벨당 고정 비용. 1회 전액 환급 계산용
+LEGACY_SKILL_COSTS = {
+    "st_dual_sync": 1, "st_stealth_cap": 1, "st_tray_cap": 2, "st_overdrive": 3,
+    "ac_power": 1, "ac_discount": 1, "ac_cps_link": 2, "ac_crit": 3,
+    "ga_payout": 1, "ga_shield": 1, "ga_offline_cap": 2, "ga_daily_boost": 3,
+}
+
+
+def format_skill_value(sk, value):
+    """스킬 효과 수치를 화면용 문자열로 (예: +12%, -3%, +5%p, +1시간)"""
+    fmt = sk.get("fmt", "pct")
+    if fmt == "hours":
+        return f"+{value:g}시간"
+    pct = round(value * 100, 1)
+    pct_txt = f"{pct:g}"
+    if fmt == "minus":
+        return f"-{pct_txt}%"
+    if fmt == "pctp":
+        return f"+{pct_txt}%p"
+    return f"+{pct_txt}%"
+
 
 SKILL_NODE_MAP = {
     sk["id"]: sk
