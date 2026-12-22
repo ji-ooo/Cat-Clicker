@@ -19,6 +19,9 @@ from config import (
     MAX_CHURU,
     HARD_INCOME_MULT,
     HARD_MISSION_SLOT_MULT,
+    INACTIVE_MODE_EFF,
+    KEY_OVERFLOW_REFUND_RATIO,
+    LEGACY_SKILL_COSTS,
     REBIRTH_MILESTONES,
     SKILL_NODE_MAP,
     STYLE_CATALOG,
@@ -146,6 +149,9 @@ class GameData:
         # 하드 밸런스 패치(v2) 1회 초기화 적용 여부. 새 게임은 적용할 게 없으므로 True
         self.hard_balance_v2_applied = True
         self.hard_reset_notice = False
+        # 스킬 개편(레벨별 비용·효과) 1회 전액 환급 적용 여부. 새 게임은 True
+        self.skill_rework_v1_applied = True
+        self.skill_rework_refund = 0
         # 화면 전환 연출(졸업 지직 연출, 아지트 입장/귀가 연출) 표시 여부
         self.transition_fx_enabled = True
         self.first_graduate_sp_claimed = False
@@ -272,13 +278,13 @@ class GameData:
         st = self.modes[mode or self.active_mode]
         lvl = st.upgrades["overtime"]["level"]
         raw = 0.10 + (lvl * 0.02) + ((lvl // 10) * 0.10)
-        return round(min(1.0, raw) + self.get_achievement_stat_bonuses()["stealth"] + self.get_skill_effect("st_stealth_cap") + self.get_relic_bonuses()["stealth"], 4)
+        return round(min(1.0, raw) + self.get_achievement_stat_bonuses()["stealth"] + self.get_relic_bonuses()["stealth"], 4)
 
     def get_tray_efficiency(self, mode=None):
         st = self.modes[mode or self.active_mode]
         lvl = st.upgrades["feeder"]["level"]
         raw = 0.10 + (lvl * 0.03) + ((lvl // 10) * 0.15)
-        return round(min(1.0, raw) + self.get_achievement_stat_bonuses()["tray"] + self.get_skill_effect("st_tray_cap") + self.get_relic_bonuses()["stealth"], 4)
+        return round(min(1.0, raw) + self.get_achievement_stat_bonuses()["tray"] + self.get_relic_bonuses()["stealth"], 4)
 
     def get_catnip_bonus_pct(self, mode=None):
         lvl = self.modes[mode or self.active_mode].upgrades["catnip"]["level"]
@@ -422,8 +428,7 @@ class GameData:
             elif mode_key == self.active_mode:
                 added = (st.cps / 10.0)
             else:
-                added = (st.cps / 10.0) * \
-                    (0.5 + self.get_skill_effect("st_dual_sync"))
+                added = (st.cps / 10.0) * INACTIVE_MODE_EFF
 
             self._add_churu(added, mode_key)
             self.stats["total_churu"] = round(
@@ -715,12 +720,49 @@ class GameData:
     def get_skill_level(self, skill_id):
         return self.skill_levels.get(skill_id, 0)
 
-    def get_skill_effect(self, skill_id):
+    def get_skill_effect(self, skill_id, level=None):
+        """레벨별 누적 효과 (values 표). level을 주면 그 레벨 기준 값"""
         sk = SKILL_NODE_MAP.get(skill_id)
-        return round(self.get_skill_level(skill_id) * sk["per_lv"], 4) if sk else 0.0
+        if not sk:
+            return 0.0
+        lv = self.get_skill_level(skill_id) if level is None else level
+        lv = max(0, min(lv, sk["max_lv"]))
+        return sk["values"][lv - 1] if lv > 0 else 0.0
+
+    def get_skill_next_cost(self, skill_id):
+        """다음 레벨에 필요한 SP. 최고 레벨이면 None"""
+        sk = SKILL_NODE_MAP.get(skill_id)
+        if not sk:
+            return None
+        lv = self.get_skill_level(skill_id)
+        return sk["costs"][lv] if lv < sk["max_lv"] else None
 
     def get_total_spent_sp(self):
-        return sum(lv * SKILL_NODE_MAP[sk_id]["cost"] for sk_id, lv in self.skill_levels.items() if lv > 0 and sk_id in SKILL_NODE_MAP)
+        return sum(sum(SKILL_NODE_MAP[sk_id]["costs"][:lv]) for sk_id, lv in self.skill_levels.items() if lv > 0 and sk_id in SKILL_NODE_MAP)
+
+    def apply_skill_rework_refund(self, saved_levels):
+        """개편 전 세이브: 예전 비용 기준으로 투자한 SP를 전부 돌려주고 레벨을 0으로"""
+        refund = 0
+        if isinstance(saved_levels, dict):
+            for sk_id, lv in saved_levels.items():
+                try:
+                    refund += LEGACY_SKILL_COSTS.get(sk_id, 0) * max(0, int(lv))
+                except (TypeError, ValueError):
+                    pass
+        for sk_id in self.skill_levels:
+            self.skill_levels[sk_id] = 0
+        self.skill_points += refund
+        self.skill_rework_v1_applied = True
+        self.skill_rework_refund = refund
+
+    def get_mission_speed_bonus(self):
+        """작전 시간 단축 합계 (유물 + 신속 파견 스킬)"""
+        return round(self.get_relic_bonuses()["mission_speed"] + self.get_skill_effect("sy_fast_dispatch"), 4)
+
+    def get_relic_upgrade_rate(self, prev_lv):
+        """유물 Lv.prev_lv → prev_lv+1 강화 성공률 (유물 연구소 스킬 포함)"""
+        base = RELIC_UPGRADE_RATES.get(prev_lv, 0.0)
+        return min(1.0, round(base + self.get_skill_effect("sy_relic_lab"), 4))
 
     def can_upgrade_skill(self, skill_id):
         sk = SKILL_NODE_MAP.get(skill_id)
@@ -730,7 +772,7 @@ class GameData:
             return False, "max_lv"
         if sk.get("req") and self.get_skill_level(sk["req"][0]) < sk["req"][1]:
             return False, "req_locked"
-        if self.skill_points < sk["cost"]:
+        if self.skill_points < sk["costs"][self.get_skill_level(skill_id)]:
             return False, "no_sp"
         return True, "ok"
 
@@ -738,7 +780,7 @@ class GameData:
         ok, reason = self.can_upgrade_skill(skill_id)
         if not ok:
             return reason
-        self.skill_points -= SKILL_NODE_MAP[skill_id]["cost"]
+        self.skill_points -= self.get_skill_next_cost(skill_id)
         self.skill_levels[skill_id] = self.get_skill_level(skill_id) + 1
         self.calculate_costs_and_stats("normal")
         self.calculate_costs_and_stats("hard")
@@ -954,7 +996,7 @@ class GameData:
             squad.append(ag)
 
         syn = preview_squad_synergy(
-            target_board, squad, self.get_relic_bonuses()["mission_speed"])
+            target_board, squad, self.get_mission_speed_bonus())
         now = time.time()
         mission_entry = {**target_board, "uid": uuid.uuid4().hex[:8], "agent_ids": list(
             agent_ids), "start_time": now, "end_time": now + syn["final_duration"]}
@@ -997,10 +1039,12 @@ class GameData:
                     f"• 🔑 아지트 금고 열쇠 +{addable}개 확보! (보유: {hard.vault_keys}/{MAX_VAULT_KEYS}개)"
                 )
             if overflow > 0:
-                self.mystery_crates["rare"] = self.mystery_crates.get(
-                    "rare", 0) + overflow
+                # 넘친 열쇠는 하드 열쇠 가격의 50%를 츄르로 환급 (상자 대체는 쌓아 두기가 너무 이득이라 폐지)
+                refund = round(self.get_vault_key_price("vault", "hard") * KEY_OVERFLOW_REFUND_RATIO * overflow, 2)
+                self._add_churu(refund, "hard")
+                self.stats["total_churu"] = round(self.stats["total_churu"] + refund, 2)
                 bonus_lines.append(
-                    f"• 🔑 열쇠 한도 초과({overflow}개) → 💼 희귀 밀수 상자 {overflow}개로 대체!"
+                    f"• 🔑 열쇠 한도 초과({overflow}개) → 아지트 {format_number(refund)} 츄르로 환급"
                 )
 
         b_item = res.get("bonus_item")
@@ -1117,7 +1161,7 @@ class GameData:
                     "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": True, "lv": 1}
             elif prev_lv < 5:
                 # 레벨이 높을수록 강화 성공률이 낮아짐. 실패하면 위로금(정산액의 일부)만 지급
-                if random.random() < RELIC_UPGRADE_RATES.get(prev_lv, 0.0):
+                if random.random() < self.get_relic_upgrade_rate(prev_lv):
                     self.relics[picked_id] = prev_lv + 1
                     relic_res = {
                         "id": picked_id, "name": SECRET_RELICS[picked_id]["name"], "is_new": False, "lv": prev_lv + 1}
@@ -1285,10 +1329,11 @@ class GameData:
     def get_vault_clear_reward(self, tier_key, mode=None):
         cfg = VAULT_TIERS[tier_key]
         if tier_key == "sim":
-            return max(50, int(round(self._get_vault_ref_churu(mode) * 0.10)))
+            return max(50, int(round(self._get_vault_ref_churu(mode) * 0.10 * (1.0 + self.get_skill_effect("sy_vault_bonus")))))
         entry_cost = self.get_vault_key_price(
             cfg["key_type"], mode) * cfg["key_cost"]
-        return int(round(entry_cost * 2.25))
+        bonus = 1.0 + self.get_skill_effect("sy_vault_bonus")
+        return int(round(entry_cost * 2.25 * bonus))
 
     # ==========================================
     # 7. 서브 시스템 위임 & 세이브/로드

@@ -96,6 +96,17 @@ class CuteCatGameApp:
                 "하드모드 밸런스가 바뀌어 아지트 진행을 한 번 초기화했어요.\n"
                 "• 초기화: 아지트 츄르·슬롯 레벨·업그레이드·환생 단계, 진행 중 작전·의뢰판·밀수 상자\n"
                 "• 유지: 졸업 요원·현장 배치·대표 요원, 유물, 금고 열쇠, 스킬"))
+        if self.data.skill_rework_refund:
+            refund = self.data.skill_rework_refund
+            self.data.skill_rework_refund = 0
+            self.root.after(900, lambda: self.notify(
+                "🌟 환생 스킬 개편",
+                f"스킬이 '레벨이 오를수록 비용과 효과가 커지는' 방식으로 바뀌었어요.\n"
+                f"• 투자했던 {refund} SP를 전부 돌려드렸어요. (보유: {self.data.skill_points} SP)\n"
+                f"• 잠입/방치 계열은 ⚙️ 운영/시스템 계열로 바뀌었어요.\n"
+                f"  (금고 보상 보너스 · 신속 파견 · 유물 연구소 · 그림자 배당금)\n"
+                f"• 비활성 모드 백그라운드 생산은 75%로 고정돼요.\n\n"
+                f"스킬 화면에서 다시 찍어 주세요!"))
         self.update_game()
         self.track_time_and_achievements_loop()
         self.auto_save_and_tray_loop()

@@ -12,6 +12,7 @@ from config import (
     REBIRTH_SKILL_TREE,
     SKILL_NODE_MAP,
     STYLE_CATALOG,
+    format_skill_value,
     format_achievement_reward,
 )
 from core.game_data import format_number
@@ -617,7 +618,7 @@ class SkillTreeScreen(tk.Frame):
         self.controller = controller
         self.data = controller.data
 
-        self._selected_branch = "stealth"
+        self._selected_branch = "system"
         self._tab_btns = {}
         self._node_widgets = {}
 
@@ -773,7 +774,13 @@ class SkillTreeScreen(tk.Frame):
             top_row.configure(bg=c_bg)
             lbl_title.config(text=f"{sk['name']}  [Lv.{cur_lv}/{sk['max_lv']}]",
                              bg=c_bg, fg="#FFD700" if (is_hard and cur_lv > 0) else fg_main)
-            lbl_desc.config(bg=c_bg, fg=fg_sub)
+            cur_val = format_skill_value(sk, self.data.get_skill_effect(sk["id"])) if cur_lv > 0 else "없음"
+            if cur_lv < sk["max_lv"]:
+                nxt = format_skill_value(sk, self.data.get_skill_effect(sk["id"], cur_lv + 1))
+                prog = f"▶ 현재 {cur_val}  →  다음 Lv.{cur_lv + 1}: {nxt}"
+            else:
+                prog = f"▶ 현재 {cur_val} (최대)"
+            lbl_desc.config(text=f"{sk['desc']}\n{prog}", bg=c_bg, fg=fg_sub)
 
             req = sk.get("req")
             if req:
@@ -792,10 +799,10 @@ class SkillTreeScreen(tk.Frame):
                               fg="#FFFFFF", state=tk.DISABLED)
             elif reason == "no_sp":
                 btn_up.config(
-                    text=f"강화 ({sk['cost']} SP)", bg="#A0AEC0", fg="#FFFFFF", state=tk.DISABLED)
+                    text=f"강화 ({self.data.get_skill_next_cost(sk['id'])} SP)", bg="#A0AEC0", fg="#FFFFFF", state=tk.DISABLED)
             else:
                 btn_up.config(
-                    text=f"⬆ 강화 ({sk['cost']} SP)", bg="#8A2BE2", fg="#FFFFFF", state=tk.NORMAL)
+                    text=f"⬆ 강화 ({self.data.get_skill_next_cost(sk['id'])} SP)", bg="#8A2BE2", fg="#FFFFFF", state=tk.NORMAL)
 
         self._btn_reset.config(bg="#C53030" if spent > 0 else "#A0AEC0",
                                fg="#FFFFFF", state=tk.NORMAL if spent > 0 else tk.DISABLED)
@@ -1019,7 +1026,7 @@ class SecretMissionScreen(tk.Frame):
 
         selected_ids = []
         cards = {}
-        speed_bonus = self.data.get_relic_bonuses()["mission_speed"]
+        speed_bonus = self.data.get_mission_speed_bonus()
         rel_mult = 1.0 + self.data.get_relic_bonuses()["mission_reward"]
         fur_names = {k: v[0] for k, v in STYLE_CATALOG["fur"].items()}
 
@@ -1238,7 +1245,8 @@ class SecretMissionScreen(tk.Frame):
             self._body,
             text=(f"🏺 비밀 유물 도감 ({len(self.data.relics)} / {len(SECRET_RELICS)}종 발견)\n"
                   f"※ 최초 발견 시 +1 SP · 중복 획득 시 강화 (최대 Lv.5)\n"
-                  f"※ 강화 성공률: Lv.2 100% · Lv.3 80% · Lv.4 60% · Lv.5 40%"),
+                  "※ 강화 성공률: " + " · ".join(
+                      f"Lv.{lv + 1} {int(round(self.data.get_relic_upgrade_rate(lv) * 100))}%" for lv in range(1, 5))),
             font=("Malgun Gothic", 8, "bold"), bg="#252B3B", fg="#FFD700",
             relief=tk.GROOVE, bd=1, pady=5, justify=tk.CENTER
         ).pack(fill=tk.X, pady=(0, 6))

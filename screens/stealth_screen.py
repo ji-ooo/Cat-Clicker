@@ -4,7 +4,7 @@ import os
 import time
 import tkinter as tk
 from config import (
-    ACHIEVEMENTS, MAX_LEAVE_TICKETS, REBIRTH_SKILL_TREE, SKILL_NODE_MAP,
+    ACHIEVEMENTS, MAX_LEAVE_TICKETS, REBIRTH_SKILL_TREE, SKILL_NODE_MAP, format_skill_value,
     format_achievement_reward,
 )
 from core.game_data import format_number
@@ -48,15 +48,15 @@ class StealthScreen(tk.Frame):
             ("work", "업무.txt"),
         ]
         self.skill_branch_map = {
-            "stealth": "■ 원격·자동화 역량",
+            "system": "■ 운영·관리 역량",
             "active": "■ 현장 대응 역량",
             "gacha": "■ 리스크 관리 역량",
         }
         # 역량평가표에서 보일 위장 항목명 (실제 스킬명 대신 업무 용어)
         self.skill_alias = {
-            "st_dual_sync": "업무 병행 처리",
-            "st_stealth_cap": "보안 문서 작성",
-            "st_tray_cap": "업무 자동화(RPA)",
+            "sy_vault_bonus": "출장비 정산",
+            "sy_fast_dispatch": "물류 효율화",
+            "sy_relic_lab": "연구개발 투자",
             "st_overdrive": "성과 연동 인센티브",
             "ac_power": "타이핑 속도",
             "ac_discount": "거래처 단가 협상",
@@ -336,8 +336,8 @@ class StealthScreen(tk.Frame):
                     command=lambda sid=sk["id"]: self.on_stealth_skill_click(sid)
                 )
                 btn.pack(fill=tk.X, pady=0)
-                btn.bind("<Enter>", lambda e, d=sk["desc"]: self.label_skill_status.show_temp(
-                    text=f"※ {d}", fg="#555555", duration_ms=4000))
+                btn.bind("<Enter>", lambda e, sid=sk["id"]: self.label_skill_status.show_temp(
+                    text=self._skill_hover_text(sid), fg="#555555", duration_ms=4000))
                 self.skill_buttons[sk["id"]] = btn
 
         tk.Frame(skill_page, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=3)
@@ -409,6 +409,15 @@ class StealthScreen(tk.Frame):
         self.label_skill_status.show_temp(text=text, fg=fg, duration_ms=2500)
         self.update_ui()
 
+    def _skill_hover_text(self, sid):
+        sk = SKILL_NODE_MAP[sid]
+        lv = self.data.get_skill_level(sid)
+        cur = format_skill_value(sk, self.data.get_skill_effect(sid)) if lv > 0 else "없음"
+        if lv < sk["max_lv"]:
+            nxt = format_skill_value(sk, self.data.get_skill_effect(sid, lv + 1))
+            return f"※ {sk['desc']} | 현재 {cur} → 다음 {nxt}"
+        return f"※ {sk['desc']} | 현재 {cur} (최대)"
+
     def _refresh_skill_tab(self):
         self.label_skill_points.config(
             text=f"역량평가표  |  잔여 평가 점수: {self.data.skill_points}점"
@@ -429,7 +438,7 @@ class StealthScreen(tk.Frame):
                            fg="#C0C0C0", activeforeground="#C0C0C0")
             else:
                 mark = " " if ok else "X"
-                btn.config(text=f"  [{mark}] {name} ({lv}/{max_lv}) / {sk['cost']}점",
+                btn.config(text=f"  [{mark}] {name} ({lv}/{max_lv}) / {self.data.get_skill_next_cost(sid)}점",
                            fg="#000000" if ok else "#A0A0A0",
                            activeforeground="#000000" if ok else "#A0A0A0")
 
