@@ -18,6 +18,7 @@ from config import (
     INITIAL_UPGRADES,
     MAX_CHURU,
     HARD_INCOME_MULT,
+    HARD_VAULT_REF_MULT,
     HARD_MISSION_SLOT_MULT,
     INACTIVE_MODE_EFF,
     KEY_OVERFLOW_REFUND_RATIO,
@@ -1318,8 +1319,8 @@ class GameData:
         else:
             idx = min(tier - 1, len(REBIRTH_MILESTONES) - 1)
             ref = REBIRTH_MILESTONES[idx]["req_churu"]
-        # 하드는 수입이 HARD_INCOME_MULT배라서 열쇠 가격·금고 보상 기준도 같은 배율로 맞춤
-        return ref * HARD_INCOME_MULT if m == "hard" else ref
+        # 하드: 열쇠 가격·금고 보상 기준을 같은 배율(HARD_VAULT_REF_MULT)로 맞춤 → 보상/가격 비율은 노말과 동일
+        return ref * HARD_VAULT_REF_MULT if m == "hard" else ref
 
     def get_vault_key_price(self, key_type="vault", mode=None):
         ref = self._get_vault_ref_churu(mode)
