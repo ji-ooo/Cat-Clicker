@@ -10,7 +10,7 @@ from config import (
 from core.game_data import format_number
 from screens.ui_helpers import AutoResetLabel, ChuruHoverLabel
 from secret_codes import execute_secret_code
-from core.mission_system import MAX_CONCURRENT_MISSIONS
+from core.mission_system import MAX_CONCURRENT_MISSIONS, MAX_VAULT_KEYS
 from core.vault_system import VAULT_TIERS
 
 
@@ -773,6 +773,16 @@ class StealthScreen(tk.Frame):
         self._vault_label(
             f"계정 비밀번호 재설정 대상 선택  (인증 토큰 {self.data.vault_keys}개 · 코어 토큰 {self.data.core_keys}개)",
             fg="#8B4513", bold=True)
+        # 토큰 발급 (열쇠 구매): 지금 모드의 예산·토큰으로 처리
+        for key_type, label in (("vault", "인증 토큰"), ("core", "코어 토큰")):
+            have = self.data.core_keys if key_type == "core" else self.data.vault_keys
+            price = self.data.get_vault_key_price(key_type)
+            full = have >= MAX_VAULT_KEYS
+            ok = (not full) and self.data.churu >= price
+            self._vault_btn(
+                self.vault_rows,
+                f"  [발급] {label} 1개 - {format_number(price)}  (보유 {have}/{MAX_VAULT_KEYS})",
+                lambda k=key_type: self.on_vault_buy_key(k), fg="#000000" if ok else "#A0A0A0")
         has_hard = len(self.data.graduates) > 0
         for tier, cfg in VAULT_TIERS.items():
             if cfg.get("hard_only") and not has_hard:
@@ -829,6 +839,20 @@ class StealthScreen(tk.Frame):
         abort_txt = "[정말 취소? 토큰 미반환]" if self._vault_abort_armed else "[점검 취소]"
         self._vault_btn(input_row, abort_txt, self.on_vault_abort,
                         fg="#DC143C" if self._vault_abort_armed else "#888888", side=tk.RIGHT)
+
+    def on_vault_buy_key(self, key_type):
+        res = self.data.buy_vault_key(key_type)
+        label = "코어 토큰" if key_type == "core" else "인증 토큰"
+        msgs = {
+            "success": (f"※ {label} 1개가 발급되었습니다.", "#2E8B57"),
+            "max_keys": (f"※ {label} 보유 한도({MAX_VAULT_KEYS}개)를 초과할 수 없습니다.", "#B8860B"),
+            "insufficient": ("※ 예산이 부족하여 발급할 수 없습니다.", "#DC143C"),
+        }
+        text, fg = msgs.get(res, ("※ 발급할 수 없습니다.", "#DC143C"))
+        self.label_vault_status.show_temp(text=text, fg=fg, duration_ms=2000)
+        if res == "success":
+            self.controller.update_ui_display()
+        self._rebuild_vault(force=True)
 
     def on_vault_start(self, tier):
         res = self.data.start_vault_session(tier, []).get("status")
