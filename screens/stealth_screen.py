@@ -197,7 +197,8 @@ class StealthScreen(tk.Frame):
         # --- [탭] 업무메모: 메모장 본문만 ---
         self.fake_text = tk.Text(
             memo_page, font=("Malgun Gothic", 10), bd=0, highlightthickness=0,
-            wrap=tk.WORD, padx=15, pady=5
+            wrap=tk.WORD, padx=15, pady=5,
+            undo=True, maxundo=-1, autoseparators=True,  # Ctrl+Z 되돌리기 / Ctrl+Y 다시 실행
         )
         self.fake_text.pack(fill=tk.BOTH, expand=True)
         self.load_memo()
@@ -456,6 +457,7 @@ class StealthScreen(tk.Frame):
 
         self.fake_text.delete("1.0", tk.END)
         self.fake_text.insert("1.0", content)
+        self.fake_text.edit_reset()  # 불러온 내용은 되돌리기 대상에서 제외
 
     def _schedule_memo_save(self, event=None):
         if self._memo_save_after_id is not None:
@@ -484,6 +486,8 @@ class StealthScreen(tk.Frame):
             print(f"메모 저장 실패: {e}")
 
     def _on_fake_text_key(self, event):
+        if event.state & 0x4:  # Ctrl 조합(Ctrl+Z 연타 등)은 타자 보상 없음
+            return
         if event.keysym in (
             "Escape", "Shift_L", "Shift_R", "Control_L", "Control_R",
             "Alt_L", "Alt_R", "Caps_Lock", "Tab",
@@ -535,6 +539,7 @@ class StealthScreen(tk.Frame):
     def _clear_secret_line(self, start_idx, end_idx):
         try:
             self.fake_text.delete(start_idx, end_idx)
+            self.fake_text.edit_reset()  # 지운 비밀 코드 줄이 Ctrl+Z로 되살아나지 않게
             self.save_memo_now()
         except Exception:
             pass
