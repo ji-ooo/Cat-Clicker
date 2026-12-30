@@ -282,7 +282,7 @@ class MainGameScreen(tk.Frame):
         self._cfg(self.label_cat_name, text=f"{mode_tag}{self.data.cat_name}")
         self.label_churu.refresh()
         if self.data.churu >= MAX_CHURU:
-            self._cfg(self.label_churu, text="🐾 츄르: 1000T 개 (MAX)")
+            self._cfg(self.label_churu, text=f"🐾 츄르: {format_number(MAX_CHURU)} 개 (MAX)")
         self._cfg(self.label_cps,
             text=f"⚡ 최종 생산: {format_number(self.data.cps)}/초 | 👆 클릭당: +{format_number(self.data.click_power)}"
         )

@@ -93,7 +93,7 @@ def execute_secret_code(code_str, data):
         elif status == "max_tier":
             notice = "최고 등급"
         else:
-            up = min(int(val), len(REBIRTH_MILESTONES) - data.rebirth_tier)
+            up = min(int(val), data.get_max_rebirth_tier() - data.rebirth_tier)
             sp = 0
             for _ in range(up):
                 data.rebirth_tier += 1

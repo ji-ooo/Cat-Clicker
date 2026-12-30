@@ -19,6 +19,17 @@ AGENT_RANKS = [
     {"rank_name": "신화 요원", "req_graduates": 3, "mult": 3.60},
     {"rank_name": "아지트 총사령관", "req_graduates": 3, "mult": 4.30},
     {"rank_name": "우주 츄르 수호자", "req_graduates": 3, "mult": 5.00},
+    # --- 11단계~ (아지트 확장 단계) ---
+    {"rank_name": "은하 정보부장", "req_graduates": 3, "mult": 5.80},
+    {"rank_name": "성운 첩보단장", "req_graduates": 3, "mult": 6.70},
+    {"rank_name": "차원 잠입관", "req_graduates": 3, "mult": 7.70},
+    {"rank_name": "시공 감시자", "req_graduates": 3, "mult": 8.80},
+    {"rank_name": "별빛 그림자", "req_graduates": 3, "mult": 10.00},
+    {"rank_name": "초신성 요원", "req_graduates": 3, "mult": 11.40},
+    {"rank_name": "블랙홀 사령관", "req_graduates": 3, "mult": 13.00},
+    {"rank_name": "다중우주 집사", "req_graduates": 3, "mult": 14.80},
+    {"rank_name": "츄르 창조신", "req_graduates": 3, "mult": 16.80},
+    {"rank_name": "영원의 아지트 군주", "req_graduates": 3, "mult": 19.00},
 ]
 
 FUR_AGENT_SPECIALTIES = {

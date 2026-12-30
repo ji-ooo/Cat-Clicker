@@ -17,6 +17,7 @@ from config import (
     INITIAL_LEAVE_TICKETS,
     INITIAL_UPGRADES,
     MAX_CHURU,
+    NORMAL_MAX_TIER,
     HARD_INCOME_MULT,
     HARD_MISSION_SLOT_MULT,
     INACTIVE_MODE_EFF,
@@ -65,10 +66,15 @@ def format_number(n):
     if n < 1000:
         return f"{int(n)}" if n.is_integer() else f"{n:.3f}".rstrip('0').rstrip('.')
 
-    units = ['', 'K', 'M', 'B', 'T']
+    units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc']
     unit_index = 0
     while n >= 1000 and unit_index < len(units) - 1:
         n /= 1000.0
+        unit_index += 1
+    # 큰 수는 나눗셈 오차로 999.9999…가 될 수 있어 소수 셋째 자리로 정리 후 단위 올림
+    n = round(n, 3)
+    if n >= 1000 and unit_index < len(units) - 1:
+        n = round(n / 1000.0, 3)
         unit_index += 1
 
     return f"{int(n)}{units[unit_index]}" if n.is_integer() else f"{n:.3f}{units[unit_index]}"
@@ -548,10 +554,14 @@ class GameData:
         self.save_game()
         return "success"
 
+    def get_max_rebirth_tier(self, mode=None):
+        """노말은 10단계(졸업)까지, 하드는 확장 단계 끝까지"""
+        return NORMAL_MAX_TIER if (mode or self.active_mode) == "normal" else len(REBIRTH_MILESTONES)
+
     def check_next_rebirth_milestone(self):
         if self.is_cursed:
             return "cursed", None
-        if self.rebirth_tier >= len(REBIRTH_MILESTONES):
+        if self.rebirth_tier >= self.get_max_rebirth_tier():
             return "max_tier", None
         next_milestone = REBIRTH_MILESTONES[self.rebirth_tier]
         return (self.churu >= next_milestone["req_churu"]), next_milestone
@@ -819,7 +829,7 @@ class GameData:
         return fur_bonus, spec_name, spec_desc
 
     def can_graduate_normal(self):
-        return self.active_mode == "normal" and not self.is_cursed and self.rebirth_tier >= len(REBIRTH_MILESTONES)
+        return self.active_mode == "normal" and not self.is_cursed and self.rebirth_tier >= NORMAL_MAX_TIER
 
     def get_agent_by_id(self, agent_id):
         return next((ag for ag in self.graduates if ag.get("id") == agent_id), None) if agent_id else None
