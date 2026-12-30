@@ -17,6 +17,8 @@ from config import (
     INITIAL_LEAVE_TICKETS,
     INITIAL_UPGRADES,
     MAX_CHURU,
+    NORMAL_MAX_CHURU,
+    HARD_MAX_CHURU,
     NORMAL_MAX_TIER,
     HARD_INCOME_MULT,
     HARD_MISSION_SLOT_MULT,
@@ -269,8 +271,13 @@ class GameData:
     def _add_churu(self, amount, mode=None):
         if amount <= 0:
             return
-        st = self.modes[mode or self.active_mode]
-        st.churu = min(float(MAX_CHURU), round(st.churu + amount, 2))
+        m = mode or self.active_mode
+        st = self.modes[m]
+        st.churu = min(float(self.get_max_churu(m)), round(st.churu + amount, 2))
+
+    def get_max_churu(self, mode=None):
+        """보유 츄르 상한: 노말 1000T(1Qa), 하드 1Dc"""
+        return NORMAL_MAX_CHURU if (mode or self.active_mode) == "normal" else HARD_MAX_CHURU
 
     def get_effective_rebirth_tier(self, mode=None):
         st = self.modes[mode or self.active_mode]
@@ -379,7 +386,7 @@ class GameData:
             else:
                 raw_cost = int(upg["base_cost"] *
                                (upg["cost_multiplier"] ** upg["level"]))
-            upg["cost"] = min(MAX_CHURU, raw_cost)
+            upg["cost"] = min(self.get_max_churu(m), raw_cost)
 
         effective_tier = self.get_effective_rebirth_tier(m)
         st.total_rebirth_bonus = REBIRTH_MILESTONES[effective_tier -
@@ -421,7 +428,7 @@ class GameData:
     # ==========================================
     def produce_churu_tick(self):
         if getattr(self, "infinite_churu", False):
-            self.churu = float(MAX_CHURU)
+            self.churu = float(self.get_max_churu())
         
         is_bg_window = getattr(self, 'is_hidden', False)
         for mode_key, st in self.modes.items():

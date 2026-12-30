@@ -285,7 +285,7 @@ REBIRTH_MILESTONES = [
     {"req_churu": 100000000000000, "bonus": 319.00,
         "desc": "9단계: 츄르 100조 개 (생산력 총 320배)"},
     {"req_churu": 999999999999999, "bonus": 449.00,
-        "desc": "10단계: 고양이 신 등극 - 시즌 1 완료 (생산력 총 450배)"},
+        "desc": "10단계: 츄르 1천조 개 - 고양이 신 등극 (생산력 총 450배)"},
     # --- 11단계부터: 비밀 아지트(하드) 전용 확장 단계 (노말은 10단계에서 졸업) ---
     {"req_churu": 2.5e16, "bonus": 649.00,
         "desc": "11단계: 츄르 2.5경 개 (생산력 총 650배)"},
@@ -365,7 +365,10 @@ GACHA_OUTCOMES = [
 ]
 GACHA_PENALTY_MIN_RATIO = 0.35  # 고액 베팅 페널티 발동 기준 (50% 이상)
 BAIL_COST_RATIO = 0.30
-MAX_CHURU = 10 ** 33  # 1Dc (기존 1000T = 1Qa에서 확장, 하드 확장 단계용)
+# 보유 츄르 상한: 노말(집)은 기존 1000T(=1Qa) 유지, 하드(아지트)는 확장 단계용으로 1Dc
+NORMAL_MAX_CHURU = 10 ** 15
+HARD_MAX_CHURU = 10 ** 33
+MAX_CHURU = HARD_MAX_CHURU  # 전체 최댓값 (모드별 상한은 GameData.get_max_churu)
 
 # --- 하드모드(비밀 아지트) 밸런스 ---
 HARD_INCOME_MULT = 0.15        # 하드 CPS·클릭 수입 배율 (노말 대비 약 1/6.7)
