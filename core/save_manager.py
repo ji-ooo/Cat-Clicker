@@ -8,6 +8,8 @@ from datetime import datetime
 from config import (
     XOR_SECRET_KEY,
     MAX_CHURU,
+    NORMAL_MAX_CHURU,
+    HARD_MAX_CHURU,
     MAX_LEAVE_TICKETS,
     INITIAL_LEAVE_TICKETS,
     FIRST_GRADUATE_SP_REWARD,
@@ -54,7 +56,8 @@ class SaveManager:
         st.cat_name = src.get("cat_name", st.cat_name)
         if isinstance(src.get("cat_style"), dict):
             st.cat_style.update(src["cat_style"])
-        st.churu = min(float(MAX_CHURU), float(src.get("churu", 0.0)))
+        cap = NORMAL_MAX_CHURU if st.mode_name == "normal" else HARD_MAX_CHURU
+        st.churu = min(float(cap), float(src.get("churu", 0.0)))
         st.rebirth_tier = src.get("rebirth_tier", 0)
         st.is_cursed = bool(src.get("is_cursed", False))
         st.vault_keys = int(src.get("vault_keys", 0))

@@ -17,6 +17,9 @@ from config import (
     INITIAL_LEAVE_TICKETS,
     INITIAL_UPGRADES,
     MAX_CHURU,
+    NORMAL_MAX_CHURU,
+    HARD_MAX_CHURU,
+    NORMAL_MAX_TIER,
     HARD_INCOME_MULT,
     HARD_MISSION_SLOT_MULT,
     INACTIVE_MODE_EFF,
@@ -65,10 +68,15 @@ def format_number(n):
     if n < 1000:
         return f"{int(n)}" if n.is_integer() else f"{n:.3f}".rstrip('0').rstrip('.')
 
-    units = ['', 'K', 'M', 'B', 'T']
+    units = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc']
     unit_index = 0
     while n >= 1000 and unit_index < len(units) - 1:
         n /= 1000.0
+        unit_index += 1
+    # 큰 수는 나눗셈 오차로 999.9999…가 될 수 있어 소수 셋째 자리로 정리 후 단위 올림
+    n = round(n, 3)
+    if n >= 1000 and unit_index < len(units) - 1:
+        n = round(n / 1000.0, 3)
         unit_index += 1
 
     return f"{int(n)}{units[unit_index]}" if n.is_integer() else f"{n:.3f}{units[unit_index]}"
@@ -263,8 +271,13 @@ class GameData:
     def _add_churu(self, amount, mode=None):
         if amount <= 0:
             return
-        st = self.modes[mode or self.active_mode]
-        st.churu = min(float(MAX_CHURU), round(st.churu + amount, 2))
+        m = mode or self.active_mode
+        st = self.modes[m]
+        st.churu = min(float(self.get_max_churu(m)), round(st.churu + amount, 2))
+
+    def get_max_churu(self, mode=None):
+        """보유 츄르 상한: 노말 1000T(1Qa), 하드 1Dc"""
+        return NORMAL_MAX_CHURU if (mode or self.active_mode) == "normal" else HARD_MAX_CHURU
 
     def get_effective_rebirth_tier(self, mode=None):
         st = self.modes[mode or self.active_mode]
@@ -373,7 +386,7 @@ class GameData:
             else:
                 raw_cost = int(upg["base_cost"] *
                                (upg["cost_multiplier"] ** upg["level"]))
-            upg["cost"] = min(MAX_CHURU, raw_cost)
+            upg["cost"] = min(self.get_max_churu(m), raw_cost)
 
         effective_tier = self.get_effective_rebirth_tier(m)
         st.total_rebirth_bonus = REBIRTH_MILESTONES[effective_tier -
@@ -415,7 +428,7 @@ class GameData:
     # ==========================================
     def produce_churu_tick(self):
         if getattr(self, "infinite_churu", False):
-            self.churu = float(MAX_CHURU)
+            self.churu = float(self.get_max_churu())
         
         is_bg_window = getattr(self, 'is_hidden', False)
         for mode_key, st in self.modes.items():
@@ -548,10 +561,14 @@ class GameData:
         self.save_game()
         return "success"
 
+    def get_max_rebirth_tier(self, mode=None):
+        """노말은 10단계(졸업)까지, 하드는 확장 단계 끝까지"""
+        return NORMAL_MAX_TIER if (mode or self.active_mode) == "normal" else len(REBIRTH_MILESTONES)
+
     def check_next_rebirth_milestone(self):
         if self.is_cursed:
             return "cursed", None
-        if self.rebirth_tier >= len(REBIRTH_MILESTONES):
+        if self.rebirth_tier >= self.get_max_rebirth_tier():
             return "max_tier", None
         next_milestone = REBIRTH_MILESTONES[self.rebirth_tier]
         return (self.churu >= next_milestone["req_churu"]), next_milestone
@@ -819,7 +836,7 @@ class GameData:
         return fur_bonus, spec_name, spec_desc
 
     def can_graduate_normal(self):
-        return self.active_mode == "normal" and not self.is_cursed and self.rebirth_tier >= len(REBIRTH_MILESTONES)
+        return self.active_mode == "normal" and not self.is_cursed and self.rebirth_tier >= NORMAL_MAX_TIER
 
     def get_agent_by_id(self, agent_id):
         return next((ag for ag in self.graduates if ag.get("id") == agent_id), None) if agent_id else None
