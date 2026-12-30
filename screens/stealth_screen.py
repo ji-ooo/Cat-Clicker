@@ -14,6 +14,17 @@ from core.mission_system import MAX_CONCURRENT_MISSIONS
 from core.vault_system import VAULT_TIERS
 
 
+
+class _TextPeer(tk.Text):
+    """다른 Text와 내용(글자·되돌리기)을 공유하는 Text (Tk의 text peer 기능).
+    한쪽에 쓰면 다른 쪽에도 바로 보이고, 커서·스크롤 위치만 따로 움직임."""
+
+    def __init__(self, master, main_text, **kw):
+        tk.BaseWidget._setup(self, master, {})
+        main_text.tk.call(main_text._w, "peer", "create", self._w)
+        if kw:
+            self.config(**kw)
+
 class StealthScreen(tk.Frame):
     """보안 모드 (노션 토글 스타일 장보기 & 업무 메모 위장) 화면 컴포넌트"""
 
@@ -359,6 +370,18 @@ class StealthScreen(tk.Frame):
         )
         self.label_vault_status.pack(fill=tk.X, pady=(2, 0))
 
+        # 보안 점검 아래 메모: 업무메모 탭과 같은 내용 (한쪽에 쓰면 다른 쪽에도 바로 보임)
+        self.vault_memo_zone = tk.Frame(skill_page, bg="#FFFFFF")
+        tk.Frame(self.vault_memo_zone, height=1, bg="#E0E0E0").pack(fill=tk.X, pady=(3, 2))
+        tk.Label(self.vault_memo_zone, text="업무메모", font=("Malgun Gothic", 8),
+                 bg="#FFFFFF", fg="#888888", anchor="w").pack(fill=tk.X, padx=15)
+        self.vault_memo = _TextPeer(
+            self.vault_memo_zone, self.fake_text, font=("Malgun Gothic", 10), bd=0,
+            highlightthickness=0, wrap=tk.WORD, padx=15, pady=3, height=6)
+        self.vault_memo.pack(fill=tk.BOTH, expand=True)
+        self.vault_memo.bind("<KeyPress>", self._on_fake_text_key)
+        self.vault_memo.bind("<KeyRelease>", self._schedule_memo_save)
+
         self.select_tab("memo", refresh=False)
 
     # ------------------------------------------
@@ -571,9 +594,12 @@ class StealthScreen(tk.Frame):
             self.btn_toggle_vault.config(text=f"{'▼' if is_open else '▶'} 보안 점검")
             if is_open:
                 self.vault_content.pack(fill=tk.X, pady=(2, 2))
+                self.vault_memo_zone.pack(fill=tk.BOTH, expand=True, pady=(2, 4))
                 self._rebuild_vault(force=True)
+                self.vault_memo.see("end")
             else:
                 self.vault_content.pack_forget()
+                self.vault_memo_zone.pack_forget()
                 self._vault_abort_armed = False
         elif key == "ship":
             if is_open:
